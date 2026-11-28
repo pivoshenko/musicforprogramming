@@ -15,29 +15,39 @@ categories = ["command-line-utilities", "multimedia::audio"]
 # Enforced by `cargo clippy --workspace --all-targets -- -D warnings`, which CI runs on
 # every pull request. Each crate opts in with `[lints] workspace = true`.
 #
-# The set is deliberately narrow: lints that catch a defect, not lints that enforce a
-# house style. The pedantic and nursery groups produce ~450 hits here, almost all of them
-# cosmetic (unreadable_literal, must_use_candidate), and a gate nobody can keep green is a
-# gate that gets turned off.
+# `unsafe_code` is not forbidden: the daemon and client call libc directly (statvfs,
+# getuid, signal handlers), which is what `undocumented_unsafe_blocks` guards. The
+# pedantic and nursery groups stay off: they produce ~450 hits here, almost all of them
+# cosmetic (unreadable_literal, must_use_candidate), and a gate nobody can keep green is
+# a gate that gets turned off.
 [workspace.lints.rust]
 rust_2018_idioms = { level = "deny", priority = -1 }
-unused_qualifications = "deny"
 unsafe_op_in_unsafe_fn = "deny"
+unused_qualifications = "deny"
 
 [workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+perf = { level = "warn", priority = -1 }
+# Async correctness: a std guard held across an await deadlocks the runtime
+await_holding_invalid_type = "deny"
+await_holding_lock = "deny"
+dbg_macro = "warn"
 # A panic in production code should be a deliberate, annotated exception. Test code is
-# exempted per-crate, where unwrap is the right way to assert
-unwrap_used = "deny"
+# exempted by clippy.toml, where unwrap is the right way to assert
 expect_used = "deny"
-panic = "deny"
-# Every unsafe block states the contract it is upholding
-undocumented_unsafe_blocks = "deny"
 # Equality on a float is usually a bug; the one place it is not is annotated
 float_cmp = "deny"
-# Async correctness: a std guard held across an await deadlocks the runtime
-await_holding_lock = "deny"
-await_holding_invalid_type = "deny"
+panic = "deny"
 redundant_clone = "deny"
+todo = "warn"
+# Every unsafe block states the contract it is upholding
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+strip = "symbols"
 
 [workspace.dependencies]
 # The version is not redundant with the path: cargo publish rejects a path dependency
