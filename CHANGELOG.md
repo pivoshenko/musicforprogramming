@@ -2,11 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.3] - 2026-11-28
+
+### Build
+
+- **just**: Audit the whole repository with zizmor
+- **deps**: Refresh lockfile
+- Widen clippy lint set and optimize release profile
+- **just**: Add workflow audit and refresh recipes
+
+### CI/CD
+
+- Harden workflows and audit them with zizmor
+
+### Documentation
+
+- Describe zizmor audit, refresh recipe and lint config
+
 ## [1.4.2] - 2026-11-20
 
 ### CI/CD
 
 - Build the aarch64 linux release natively on an arm runner
+
+### Release
+
+- V1.4.2
 
 ## [1.4.1] - 2026-11-20
 
