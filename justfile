@@ -7,7 +7,7 @@ audit-package:
     cargo deny check
 
 audit-workflows:
-    zizmor .github/workflows
+    zizmor .
 
 build: build-package
 
