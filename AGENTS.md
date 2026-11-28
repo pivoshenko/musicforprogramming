@@ -21,7 +21,8 @@ a CLI verb or an exit code is what would break it.
 
 `just` is the task runner - `just --list` for the full set, or the recipe table in `CONTRIBUTING.md`.
 `just check` is `lint` + `audit` + `test` + `build`, and CI runs those same recipes, so a green
-`just check` locally means a green CI.
+`just check` locally means a green CI. `audit` also runs `zizmor` over `.github/workflows` (CI's
+`ci-workflows` job), with `.github/zizmor.yml` allowing version-tag action refs.
 
 ```bash
 cargo test -p mfp-core                  # one crate
@@ -151,10 +152,17 @@ run against a scratch instance.
   `undocumented_unsafe_blocks = "deny"` requires, and the doc comments on `mfp-core`'s public API,
   which is a published surface. Those are one or two lines each and state only what the signature
   cannot: units, failure modes, wire-contract invariants, and why a non-obvious choice was made
-- The workspace lint set in `Cargo.toml` is deliberately narrow: lints that catch a defect, not lints
-  that enforce a house style. The pedantic and nursery groups are off on purpose
-- `unwrap`, `expect`, `panic`, and `float_cmp` are denied in production code and re-allowed per crate
-  under `#![cfg_attr(test, allow(...))]`, where a panic is the failure report
+- The workspace lint set in `Cargo.toml` is the `clippy::all` group denied plus `perf`, `dbg_macro`,
+  and `todo` as warnings, with a handful of defect-catching lints on top. The pedantic and nursery
+  groups are off on purpose. `unsafe_code` is not forbidden: the libc calls are real, and
+  `undocumented_unsafe_blocks` guards them
+- `unwrap`, `expect`, `panic`, and `float_cmp` are denied in production code and allowed in tests,
+  where a panic is the failure report: `clippy.toml` covers `#[test]` functions, and each crate's
+  `#![cfg_attr(test, allow(...))]` plus the `#![allow(...)]` atop each `tests/` file cover the rest
+  (test helpers and `float_cmp`, which `clippy.toml` has no switch for)
+- `[profile.release]` leaves `panic` at its default: the daemon recovers from poisoned locks
+  (`state::lock`, the spectrum tap, the audio thread's shared state), which only means something if a
+  panic unwinds instead of aborting
 - Tests live both inline as `#[cfg(test)] mod tests` and in each crate's `tests/` directory; the
   latter is for what needs a process or a real socket (`mfp-daemon/tests/end_to_end.rs`,
   `mfp-tui/tests/render.rs`, `mfp-core/tests/paths_env.rs`)

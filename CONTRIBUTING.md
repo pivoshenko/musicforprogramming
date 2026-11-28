@@ -81,17 +81,21 @@ This project uses [`just`](https://github.com/casey/just) as its task runner. Ru
 | `format-package`          | `format` runs this part on its own, the only part today                  |
 | `lint`                    | Checks formatting, then runs Clippy on all targets, denying warnings     |
 | `lint-package`            | `lint` runs this part on its own, the only part today                    |
-| `audit`                   | Checks licences, advisories, and banned crates with cargo-deny           |
-| `audit-package`           | `audit` runs this part on its own, the only part today                   |
-| `test`                    | Runs the workspace tests, skipped if `.no-tests` is present              |
+| `audit`                   | Checks licences, advisories, and banned crates with cargo-deny, then audits the workflows with zizmor |
+| `audit-package`           | `audit` runs this part on its own: the cargo-deny checks                 |
+| `audit-workflows`         | `audit` runs this part on its own: `zizmor` over `.github/workflows`     |
+| `test`                    | Runs the workspace tests                                                 |
 | `test-package`            | `test` runs this part on its own, the only part today                    |
 | `check`                   | Runs `lint`, `audit`, `test`, and `build`                                |
-| `update`                  | Upgrades the lockfile to the newest compatible versions                  |
-| `update-package`          | `update` runs this part on its own, the only part today                  |
+| `refresh`                 | Runs `install`, `update`, `format`, then `check`                         |
+| `update`                  | Bumps every `Cargo.toml` dependency to its latest release, breaking ones included, then refreshes the lockfile, then repins the workflow actions; needs `cargo-edit` (`cargo install cargo-edit`) |
+| `update-package`          | `update` runs this part on its own: the dependency bumps and the lockfile |
 | `build`                   | Builds the optimized release binaries                                    |
 | `build-package`           | `build` runs this part on its own, the only part today                   |
 | `run-app`                 | Runs the interface from the working tree                                 |
 | `generate-social-preview` | Rasterizes the social preview SVG into a 1280x640 PNG via `rsvg-convert` |
+
+`audit-workflows` needs `zizmor` (`brew install zizmor`).
 
 1. Fork the repository and create a branch for your change
 2. Set up the project with `just install`, then make your change
@@ -107,7 +111,7 @@ cargo test -p mfp-daemon --test end_to_end -- --ignored --nocapture
 
 That one streams a real episode and is audible; the player has no volume of its own, so turn the system volume down first.
 
-The lint set in `Cargo.toml` is deliberately narrow: lints that catch a defect, not lints that enforce a house style. `unwrap`, `expect`, and `panic` are denied in production code and allowed in tests, where a panic is the failure report. Clippy runs with `-D warnings`, so a warning is a build failure.
+The lint set in `Cargo.toml` denies the `clippy::all` group and a handful of defect-catching lints, and leaves the pedantic and nursery groups off. `unwrap`, `expect`, and `panic` are denied in production code and allowed in tests (`clippy.toml` plus a per-crate `cfg_attr`), where a panic is the failure report. Clippy runs with `-D warnings`, so a warning is a build failure.
 
 > [!IMPORTANT]
 > Behavioral code changes should include or update tests.
@@ -118,7 +122,7 @@ Workflows live in `.github/workflows`:
 
 | Workflow | Trigger                                            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | -------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CI       | Push to `main`, pull requests, `workflow_dispatch` | `ci-package` runs on `ubuntu-24.04-arm` and `macos-15`: stable toolchain with rustfmt and Clippy over a cached cargo registry, ALSA headers on Linux, then format check, lint, audit, test, and build through the `*-package` recipes. The audit step installs and runs cargo-deny on the Linux leg only; there is no separate audit job. There is no Windows leg - the client speaks over a Unix domain socket                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| CI       | Push to `main`, pull requests, `workflow_dispatch` | `ci-package` runs on `ubuntu-24.04-arm` and `macos-15`: stable toolchain with rustfmt and Clippy over a cached cargo registry, ALSA headers on Linux, then format check, lint, audit, test, and build through the `*-package` recipes. The audit step installs and runs cargo-deny on the Linux leg only; there is no separate audit job. `ci-workflows` runs on `ubuntu-24.04-arm` and audits the workflow files with zizmor. There is no Windows leg - the client speaks over a Unix domain socket                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Release  | `workflow_dispatch` (optional `version` input)     | Five chained jobs: `tag` resolves the next version from the commit history with git-cliff or from the optional input, bumps `Cargo.toml` and the lockfile, regenerates `CHANGELOG.md`, then commits and pushes `main` with the `v<version>` tag, and hands the generated release notes to the `release` job as an artifact; `build` cross-compiles release binaries for four targets (`x86_64` and `aarch64`, each for `unknown-linux-gnu` and `apple-darwin`), packaging `mfp` and `mfp-daemon` into a per-target `.tar.gz`; `release` publishes the GitHub Release with those notes, every archive, and a `checksums.txt`; then `publish-crates` publishes `mfp-core`, `mfp-daemon`, and `mfp-tui` to Crates.io in dependency order, and `update-homebrew` pushes a refreshed `Formula/musicforprogramming.rb` to `pivoshenko/homebrew-tap` |
 
 CI must be green before a pull request is merged.
