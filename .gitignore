@@ -1,8 +1,45 @@
+# https://github.com/github/gitignore/blob/main/Rust.gitignore
+
+# == Cargo ==
 debug
 target
-**/*.rs.bk
-*.pdb
+
+# == Cargo Mutants ==
+**/mutants.out*/
+
+# == Claude Code ==
+.claude/
+
+# == Dependencies ==
 node_modules
+
+# == Editors ==
+.zed/
+.idea/
+.vscode/
+
+# == Env ==
+.env
+.env.local
+.env.*.local
+
+# == Logs ==
+*.log
+
+# == Misc ==
+.cache/
+.tmp/
+
+# == MSVC ==
+*.pdb
+
+# == OS ==
 .DS_Store
 **/.DS_Store
-.claude/
+Thumbs.db
+
+# == Rustc ICE ==
+rustc-ice-*.txt
+
+# == Rustfmt ==
+**/*.rs.bk
