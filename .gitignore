@@ -7,9 +7,6 @@ target
 # == Cargo Mutants ==
 **/mutants.out*/
 
-# == Claude Code ==
-.claude/
-
 # == Dependencies ==
 node_modules
 
