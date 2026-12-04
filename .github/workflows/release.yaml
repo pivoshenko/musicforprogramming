@@ -193,7 +193,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.tag.outputs.tag }}
-        run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --notes-file notes.md
+        run: gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md dist/*
 
   publish-crates:
     needs: [tag, release]
