@@ -50,6 +50,5 @@ test-package:
 update: update-package
 
 update-package:
-    cargo upgrade --incompatible
     cargo update
 
