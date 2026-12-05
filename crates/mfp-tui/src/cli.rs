@@ -80,7 +80,16 @@ enum SelfAction {
 }
 
 pub fn run() -> ExitCode {
+    if std::env::args_os().nth(1).is_some() {
+        die_of_sigpipe_on_a_closed_pipe();
+    }
     ExitCode::from(run_code(std::env::args_os()))
+}
+
+fn die_of_sigpipe_on_a_closed_pipe() {
+    // SAFETY: restoring the default disposition of one signal at startup, before any thread
+    // exists, takes a signal number and nothing that could dangle
+    unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
 }
 
 fn run_code<I, T>(args: I) -> u8
