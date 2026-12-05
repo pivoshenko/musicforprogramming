@@ -65,9 +65,6 @@ Concrete examples, API sketches, UI mockups, or references are helpful when rele
 | `mfp-daemon` | Audio engine, streaming and downloads, the socket server, durable state |
 | `mfp-tui`    | The `mfp` binary: argument parsing, the socket client, the interface    |
 
-The workspace is these three crates; `plugins/herdr/mfp.player` sits outside it, so `just check`
-does not cover it.
-
 ### Local Development
 
 This project needs a Rust toolchain (`cargo`) matching `rust-toolchain.toml`, and `libasound2-dev` on Linux - `rodio` links against ALSA. macOS needs nothing beyond the toolchain.

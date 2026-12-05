@@ -18,7 +18,7 @@
 
 ## Overview
 
-I listen to [musicforprogramming.net](https://musicforprogramming.net) while I work, and the mix always lived in a browser tab - one to lose among thirty others, or close along with the window. So this is the player I wanted instead: a daemon that owns the audio and outlives every client, a key for everything and a subcommand behind every key, a cached catalog, and a [Herdr](https://herdr.dev) plugin, because that is where I spend the day.
+I listen to [musicforprogramming.net](https://musicforprogramming.net) while I work, and the mix always lived in a browser tab - one to lose among thirty others, or close along with the window. So this is the player I wanted instead: a daemon that owns the audio and outlives every client, a key for everything and a subcommand behind every key, and a cached catalog.
 
 All credit for the music and the curation goes to the people behind the site. This is an unofficial, independent client, not affiliated with or endorsed by musicforprogramming.net.
 
@@ -50,19 +50,6 @@ cargo install --path crates/mfp-tui
 ```
 
 Both binaries must be on `PATH`: `mfp` autostarts `mfp-daemon` when nothing is listening on the socket, looking for it beside itself and then on `PATH`. `$MFP_DAEMON` overrides that.
-
-<h2 align="left">
-  <img src="https://github.com/herdrdev/herdr/raw/master/assets/logo.png" alt="" height="28" align="left" />
-  Herdr
-</h2>
-
-[`plugins/herdr/mfp.player`](plugins/herdr/mfp.player) is a [Herdr](https://herdr.dev) plugin that opens the interface as a pane and puts the transport on actions.
-
-```sh
-herdr plugin install pivoshenko/musicforprogramming/plugins/herdr/mfp.player
-```
-
-Each action runs the player's own CLI and then reports where it left it, so a keypress is answered without opening anything: one key plays or stops, others move between episodes or say what is playing. See the [plugin's own README](plugins/herdr/mfp.player/README.md) for what it provides and for the keybindings to copy, which a plugin cannot ship itself.
 
 ## Usage
 
