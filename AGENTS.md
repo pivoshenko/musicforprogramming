@@ -13,7 +13,7 @@ is chmodded through `PermissionsExt`, so there is no Windows target and CI has n
 ## Commands
 
 `just` is the task runner - `just --list` for the full set, or the recipe table in `CONTRIBUTING.md`.
-`just check` is `lint` + `audit` + `test` + `build`, and CI runs those same recipes, so a green
+`just check` is `lint` + `audit` + `test`, and CI runs those same recipes, so a green
 `just check` locally means a green CI. `audit` also runs `betterleaks` over the git history (CI's `ci-leaks` job) and `zizmor` over `.github/workflows` (CI's
 `ci-workflows` job), with `.github/zizmor.yml` allowing version-tag action refs.
 
@@ -29,8 +29,8 @@ than a sandbox artifact. Anything that needs the real world is `#[ignore]`d with
 attribute: an audio output device, the network, or a benchmark. `mfp-daemon/tests/end_to_end.rs`
 spawns the binary and is audible, and the player has no volume of its own.
 
-`just generate-social-preview` rasterizes `assets/preview_social_dark.svg` into the 1280x640 PNG for
-GitHub's social preview; that SVG's colours come from `crates/mfp-tui/src/ui/theme.rs`, so a palette
+`assets/preview_social_dark.svg` is the source of the 1280x640 PNG for GitHub's social preview; its
+colours come from `crates/mfp-tui/src/ui/theme.rs`, so a palette
 change belongs in both.
 
 ## Architecture
