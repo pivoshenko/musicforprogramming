@@ -1,0 +1,413 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["pyte>=0.8"]
+# ///
+"""Launch, inspect, drive, and tear down an isolated mfp instance for verification.
+
+Every run lives under target/verify-mfp/<run>/: instance/ is scratch state that `down`
+removes, evidence/ is proof that survives it. The socket sits in /tmp/mfp-verify-<run>/
+because a path under the repo overruns macOS's 104-byte sun_path limit.
+"""
+
+import argparse
+import codecs
+import fcntl
+import json
+import os
+import pty
+import re
+import select
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import termios
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+BIN = REPO / "target" / "debug"
+ROOT = REPO / "target" / "verify-mfp"
+
+
+def paths(run: str) -> dict[str, Path]:
+    base = ROOT / run
+    instance = base / "instance"
+    sockdir = Path(f"/tmp/mfp-verify-{run}")
+    return {
+        "base": base,
+        "instance": instance,
+        "config": instance / "config",
+        "cache": instance / "cache",
+        "state": instance / "state",
+        "pid": instance / "daemon.pid",
+        "sockdir": sockdir,
+        "socket": sockdir / "daemon.sock",
+        "evidence": base / "evidence",
+    }
+
+
+def instance_env(run: str) -> dict[str, str]:
+    p = paths(run)
+    return {
+        "MFP_CONFIG_DIR": str(p["config"]),
+        "MFP_CACHE_DIR": str(p["cache"]),
+        "MFP_STATE_DIR": str(p["state"]),
+        "MFP_SOCKET": str(p["socket"]),
+        "MFP_DAEMON": str(BIN / "mfp-daemon"),
+        # The once-a-day GitHub check would add a network request and a header notice
+        "MFP_NO_UPDATE_CHECK": "1",
+    }
+
+
+def child_env(run: str, autostart: bool = True) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MFP_")}
+    env.update(instance_env(run))
+    if not autostart:
+        # Helper probes must never spawn a daemon: an unreachable one is the answer
+        env["MFP_DAEMON"] = "/nonexistent/mfp-daemon"
+    env.setdefault("TERM", "xterm-256color")
+    return env
+
+
+def mfp(
+    run: str, *args: str, timeout: float = 30, autostart: bool = False
+) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [str(BIN / "mfp"), *args],
+        env=child_env(run, autostart),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+
+
+def socket_accepts(path: Path) -> bool:
+    if not path.exists():
+        return False
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        try:
+            s.connect(str(path))
+            return True
+        except OSError:
+            return False
+
+
+def read_pid(run: str) -> int | None:
+    try:
+        return int(paths(run)["pid"].read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def pid_alive(pid: int | None) -> bool:
+    if pid is None:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def pid_command(pid: int) -> str:
+    out = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+def catalog_size(run: str) -> int:
+    result = mfp(run, "list", "--json", timeout=15)
+    if result.returncode != 0:
+        return 0
+    try:
+        return len(json.loads(result.stdout).get("episodes", []))
+    except json.JSONDecodeError:
+        return 0
+
+
+def fail(message: str) -> None:
+    print(f"FAIL {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+# == Lifecycle ==
+
+
+def cmd_up(args: argparse.Namespace) -> None:
+    run = args.run
+    p = paths(run)
+    if socket_accepts(p["socket"]):
+        fail(f"{p['socket']} already accepts connections; run `down {run}` or pick another run id")
+    if not args.no_build:
+        subprocess.run(["cargo", "build", "--workspace"], cwd=REPO, check=True)
+    for key in ("config", "cache", "state", "evidence", "sockdir"):
+        p[key].mkdir(parents=True, exist_ok=True)
+    os.chmod(p["sockdir"], 0o700)
+
+    # Started here rather than by client autostart so the PID is ours to kill, and no
+    # client runs until the socket exists: two starters racing for one socket kill one
+    log = open(p["state"] / "daemon.log", "ab")
+    daemon = subprocess.Popen(
+        [str(BIN / "mfp-daemon")],
+        env=child_env(run),
+        stdin=subprocess.DEVNULL,
+        stdout=log,
+        stderr=log,
+        start_new_session=True,
+    )
+    p["pid"].write_text(f"{daemon.pid}\n")
+
+    deadline = time.time() + 10
+    while not p["socket"].exists():
+        if daemon.poll() is not None:
+            fail(f"mfp-daemon exited with {daemon.returncode}; see {p['state'] / 'daemon.log'}")
+        if time.time() > deadline:
+            fail(f"no socket at {p['socket']} after 10s")
+        time.sleep(0.05)
+
+    # The socket binds before the catalog loads, so ready means episodes, not a socket
+    deadline = time.time() + 60
+    while (count := catalog_size(run)) == 0:
+        if daemon.poll() is not None:
+            fail(f"mfp-daemon exited with {daemon.returncode}; see {p['state'] / 'daemon.log'}")
+        if time.time() > deadline:
+            fail("catalog still empty after 60s; the first start needs musicforprogramming.net")
+        time.sleep(0.5)
+    print(f"READY run={run} pid={daemon.pid} episodes={count}")
+    print(f"evidence: {p['evidence']}")
+
+
+def cmd_doctor(args: argparse.Namespace) -> None:
+    run = args.run
+    p = paths(run)
+    ok = True
+
+    def check(label: str, passed: bool, detail: str = "") -> None:
+        nonlocal ok
+        ok &= passed
+        print(f"{'ok  ' if passed else 'FAIL'} {label}{': ' + detail if detail else ''}")
+
+    pid = read_pid(run)
+    check("pid file", pid is not None, str(p["pid"]))
+    alive = pid_alive(pid)
+    check("daemon alive", alive, str(pid))
+    if alive and pid is not None:
+        command = pid_command(pid)
+        check("pid is our mfp-daemon", command == str(BIN / "mfp-daemon"), command)
+        if shutil.which("lsof"):
+            holders = subprocess.run(
+                ["lsof", "-t", str(p["socket"])], capture_output=True, text=True
+            ).stdout.split()
+            check("socket owned by that pid", str(pid) in holders, " ".join(holders) or "none")
+    check("socket accepts", socket_accepts(p["socket"]), str(p["socket"]))
+    status = mfp(run, "status", "--json", timeout=10)
+    check("status --json exits 0", status.returncode == 0, status.stderr.strip())
+    check("catalog non-empty", catalog_size(run) > 0)
+
+    version = mfp(run, "--version").stdout.strip()
+    manifest = (REPO / "Cargo.toml").read_text()
+    match = re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M)
+    expected = match.group(1) if match else "?"
+    check("mfp --version matches Cargo.toml", version.endswith(expected), f"{version} vs {expected}")
+    newest = max(f.stat().st_mtime for f in (REPO / "crates").rglob("*.rs"))
+    for name in ("mfp", "mfp-daemon"):
+        built = (BIN / name).stat().st_mtime
+        check(f"{name} built after the newest source", built >= newest)
+    sys.exit(0 if ok else 1)
+
+
+def cmd_down(args: argparse.Namespace) -> None:
+    run = args.run
+    p = paths(run)
+    pid = read_pid(run)
+    # The socket's holder may be an autostarted daemon rather than the recorded PID
+    holders: list[int] = []
+    if shutil.which("lsof") and p["socket"].exists():
+        out = subprocess.run(["lsof", "-t", str(p["socket"])], capture_output=True, text=True)
+        holders = [int(h) for h in out.stdout.split()]
+    owned = [h for h in {pid, *holders} if h is not None]
+    if socket_accepts(p["socket"]):
+        mfp(run, "shutdown", timeout=10)
+    deadline = time.time() + 5
+    while time.time() < deadline and (
+        socket_accepts(p["socket"]) or any(pid_alive(h) for h in owned)
+    ):
+        time.sleep(0.1)
+    for h in owned:
+        if pid_alive(h) and pid_command(h) == str(BIN / "mfp-daemon"):
+            os.kill(h, signal.SIGTERM)
+    if p["instance"].exists():
+        p["evidence"].mkdir(parents=True, exist_ok=True)
+        for name in ("daemon.log", "state.json"):
+            source = p["state"] / name
+            if source.exists():
+                shutil.copy2(source, p["evidence"] / f"final-{name}")
+        shutil.rmtree(p["instance"])
+    shutil.rmtree(p["sockdir"], ignore_errors=True)
+    print(f"DOWN run={run}; evidence kept at {p['evidence']}")
+
+
+def cmd_env(args: argparse.Namespace) -> None:
+    for key, value in instance_env(args.run).items():
+        print(f"export {key}={value}")
+
+
+# == Drive ==
+
+
+def cmd_cli(args: argparse.Namespace) -> None:
+    p = paths(args.run)
+    p["evidence"].mkdir(parents=True, exist_ok=True)
+    argv = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
+    result = mfp(args.run, *argv, timeout=args.timeout, autostart=True)
+    record = (
+        f"$ mfp {' '.join(argv)}\n"
+        f"exit: {result.returncode}\n"
+        f"--- stdout\n{result.stdout}"
+        f"--- stderr\n{result.stderr}"
+    )
+    (p["evidence"] / f"{args.name}.txt").write_text(record)
+    print(record, end="")
+    sys.exit(result.returncode)
+
+
+class Terminal:
+    def __init__(self, run: str, cols: int, rows: int):
+        import pyte
+
+        self.screen = pyte.Screen(cols, rows)
+        self.stream = pyte.ByteStream(self.screen)
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            os.execve(str(BIN / "mfp"), [str(BIN / "mfp")], child_env(run))
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+    def pump(self, seconds: float) -> None:
+        end = time.time() + seconds
+        while (left := end - time.time()) > 0:
+            ready, _, _ = select.select([self.fd], [], [], min(left, 0.05))
+            if ready:
+                try:
+                    self.stream.feed(os.read(self.fd, 65536))
+                except OSError:
+                    return
+
+    def text(self) -> str:
+        return "\n".join(line.rstrip() for line in self.screen.display) + "\n"
+
+    def wait(self, needle: str, present: bool, timeout: float, regex: bool = False) -> bool:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            self.pump(0.1)
+            screen = self.text()
+            found = re.search(needle, screen, re.M) is not None if regex else needle in screen
+            if found == present:
+                return True
+        return False
+
+    def send(self, keys: str) -> None:
+        os.write(self.fd, keys.encode())
+
+    def exited(self, timeout: float) -> int | None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            self.pump(0.05)
+            pid, status = os.waitpid(self.pid, os.WNOHANG)
+            if pid:
+                return os.waitstatus_to_exitcode(status)
+        return None
+
+
+def cmd_tui(args: argparse.Namespace) -> None:
+    p = paths(args.run)
+    if not socket_accepts(p["socket"]):
+        # Opening the interface with nothing listening would autostart an unowned daemon
+        fail(f"no daemon on {p['socket']}; run `up {args.run}` first")
+    p["evidence"].mkdir(parents=True, exist_ok=True)
+    cols, rows = (int(n) for n in args.size.split("x"))
+    term = Terminal(args.run, cols, rows)
+    log = [f"$ mfp   (pty {cols}x{rows})"]
+    detached = False
+
+    def snap(label: str) -> Path:
+        target = p["evidence"] / f"{args.name}-{label}.txt"
+        target.write_text(term.text())
+        return target
+
+    for step in args.steps:
+        kind, _, value = step.partition("=")
+        if kind in ("wait", "gone", "rx"):
+            if term.wait(value, kind != "gone", args.timeout, regex=kind == "rx"):
+                log.append(f"ok   {step}")
+            else:
+                log.append(f"FAIL {step} (after {args.timeout}s)")
+                shot = snap("FAILED")
+                (p["evidence"] / f"{args.name}.log").write_text("\n".join(log) + "\n")
+                term.send("\x03")
+                term.exited(3)
+                fail(f"{step} timed out; screen saved to {shot}")
+        elif kind == "keys":
+            keys = codecs.decode(value, "unicode_escape")
+            term.send(keys)
+            detached |= "\x03" in keys or keys == "q"
+            log.append(f"sent {step}")
+            term.pump(0.15)
+        elif kind == "snap":
+            log.append(f"snap {snap(value)}")
+        elif kind == "sleep":
+            term.pump(float(value))
+            log.append(f"     {step}")
+        else:
+            fail(f"unknown step {step!r}; expected wait=, gone=, rx=, keys=, snap=, sleep=")
+
+    if not detached:
+        term.send("\x03")
+    code = term.exited(5)
+    log.append(f"exit: {code}")
+    (p["evidence"] / f"{args.name}.log").write_text("\n".join(log) + "\n")
+    print("\n".join(log))
+    sys.exit(0 if code == 0 else 1)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="mfp-verify", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    up = sub.add_parser("up", help="build, start an isolated daemon, wait for its catalog")
+    up.add_argument("run")
+    up.add_argument("--no-build", action="store_true")
+    up.set_defaults(func=cmd_up)
+
+    for name, func, text in (
+        ("doctor", cmd_doctor, "read-only health check of a run's instance"),
+        ("down", cmd_down, "shut the instance down and remove scratch state, keeping evidence"),
+        ("env", cmd_env, "print the export lines that point a shell at the instance"),
+    ):
+        command = sub.add_parser(name, help=text)
+        command.add_argument("run")
+        command.set_defaults(func=func)
+
+    cli = sub.add_parser("cli", help="run one mfp subcommand and record it as evidence")
+    cli.add_argument("run")
+    cli.add_argument("name", help="evidence file stem")
+    cli.add_argument("--timeout", type=float, default=30)
+    cli.add_argument("argv", nargs=argparse.REMAINDER)
+    cli.set_defaults(func=cmd_cli)
+
+    tui = sub.add_parser("tui", help="drive the interface in a pty through a list of steps")
+    tui.add_argument("run")
+    tui.add_argument("name", help="evidence file stem")
+    tui.add_argument("steps", nargs="+", metavar="STEP")
+    tui.add_argument("--size", default="120x36")
+    tui.add_argument("--timeout", type=float, default=10)
+    tui.set_defaults(func=cmd_tui)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
