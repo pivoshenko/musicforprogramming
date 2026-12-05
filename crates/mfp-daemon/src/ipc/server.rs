@@ -17,7 +17,7 @@ use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::watch;
 use tokio::time::MissedTickBehavior;
 
-use super::{EVENT_TICK, PUSH_POLL, SPECTRUM_PUSH_INTERVAL};
+use super::{BIND_PROBE_INTERVAL, BIND_PROBES, EVENT_TICK, PUSH_POLL, SPECTRUM_PUSH_INTERVAL};
 use crate::audio::engine::{AudioCommand, AudioEngine};
 use crate::audio::seek;
 use crate::download::DownloadManager;
@@ -172,25 +172,55 @@ pub fn bind(socket_path: &Path) -> Result<Option<UnixListener>> {
 
     match UnixListener::bind(socket_path) {
         Ok(listener) => Ok(Some(listener)),
-        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => {
-            if std::os::unix::net::UnixStream::connect(socket_path).is_ok() {
+        Err(error) if taken(&error) => {
+            if listening(socket_path) {
                 return Ok(None);
             }
 
-            if !std::fs::symlink_metadata(socket_path)?
-                .file_type()
-                .is_socket()
-            {
-                return Err(Error::Internal(format!(
-                    "{} exists and is not a socket",
-                    socket_path.display()
-                )));
+            let unlinked = std::fs::symlink_metadata(socket_path).and_then(|metadata| {
+                if metadata.file_type().is_socket() {
+                    std::fs::remove_file(socket_path).map(|()| true)
+                } else {
+                    Ok(false)
+                }
+            });
+            match unlinked {
+                Ok(false) => {
+                    return Err(Error::Internal(format!(
+                        "{} exists and is not a socket",
+                        socket_path.display()
+                    )));
+                }
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(error.into());
+                }
+                _ => {}
             }
-            std::fs::remove_file(socket_path)?;
-            Ok(Some(UnixListener::bind(socket_path)?))
+
+            match UnixListener::bind(socket_path) {
+                Ok(listener) => Ok(Some(listener)),
+                Err(error) if taken(&error) && listening(socket_path) => Ok(None),
+                Err(error) => Err(error.into()),
+            }
         }
         Err(error) => Err(error.into()),
     }
+}
+
+fn taken(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::AddrInUse | std::io::ErrorKind::AlreadyExists
+    )
+}
+
+fn listening(socket_path: &Path) -> bool {
+    (0..BIND_PROBES).any(|probe| {
+        if probe > 0 {
+            std::thread::sleep(BIND_PROBE_INTERVAL);
+        }
+        std::os::unix::net::UnixStream::connect(socket_path).is_ok()
+    })
 }
 
 pub async fn serve(
@@ -1508,6 +1538,87 @@ mod tests {
             client.request(r#"{"id":1,"cmd":{"type":"pause"}}"#).await["result"]["type"],
             "ok"
         );
+    }
+
+    #[test]
+    fn simultaneous_daemons_on_a_fresh_path_leave_one_serving_and_the_rest_deferring() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        for _ in 0..50 {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("mfp").join("daemon.sock");
+            let starting = Arc::new(std::sync::Barrier::new(8));
+            let outcomes: Vec<_> = (0..8)
+                .map(|_| {
+                    let (path, starting, handle) = (
+                        path.clone(),
+                        Arc::clone(&starting),
+                        runtime.handle().clone(),
+                    );
+                    std::thread::spawn(move || {
+                        let _guard = handle.enter();
+                        starting.wait();
+                        bind(&path)
+                    })
+                })
+                .collect::<Vec<_>>()
+                .into_iter()
+                .map(|thread| thread.join().unwrap())
+                .collect();
+
+            let served = outcomes
+                .iter()
+                .filter(|outcome| matches!(outcome, Ok(Some(_))))
+                .count();
+            assert!(
+                outcomes.iter().all(Result::is_ok) && served == 1,
+                "{outcomes:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn simultaneous_daemons_over_a_stale_socket_all_start_or_defer_without_failing() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        for _ in 0..50 {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("mfp").join("daemon.sock");
+            {
+                let _guard = runtime.enter();
+                drop(bind(&path).unwrap().unwrap());
+            }
+            let starting = Arc::new(std::sync::Barrier::new(8));
+            let outcomes: Vec<_> = (0..8)
+                .map(|_| {
+                    let (path, starting, handle) = (
+                        path.clone(),
+                        Arc::clone(&starting),
+                        runtime.handle().clone(),
+                    );
+                    std::thread::spawn(move || {
+                        let _guard = handle.enter();
+                        starting.wait();
+                        bind(&path)
+                    })
+                })
+                .collect::<Vec<_>>()
+                .into_iter()
+                .map(|thread| thread.join().unwrap())
+                .collect();
+
+            assert!(
+                outcomes.iter().all(Result::is_ok)
+                    && outcomes
+                        .iter()
+                        .any(|outcome| matches!(outcome, Ok(Some(_)))),
+                "{outcomes:?}"
+            );
+        }
     }
 
     #[tokio::test]
