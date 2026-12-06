@@ -14,7 +14,7 @@
 
 Thank you for taking the time to contribute.
 
-These guidelines are intended to make contributions consistent and easy to review across repositories. They are guidance, not hard instructions, and maintainers may adapt them when needed.
+These guidelines keep contributions consistent and easy to review across repositories. They are guidance, not hard instructions, and maintainers may adapt them when needed.
 
 ## Reporting Bugs
 
@@ -135,7 +135,7 @@ docs/document-socket-overrides
 refactor/split-spectrum-smoothing
 ```
 
-A branch covering multiple unrelated changes should be split. One concern per branch makes review and bisect much easier.
+A branch covering multiple unrelated changes should be split. One concern per branch makes review and bisect easier.
 
 ### Commits
 
@@ -165,7 +165,6 @@ This project follows [Conventional Commits](https://www.conventionalcommits.org/
 | `docs`     | Changes to documentation only (README, comments, guides)                                                |
 | `refactor` | Code restructuring that does not change external behavior (renaming, extracting functions, simplifying) |
 | `test`     | Adding, updating, or fixing tests without changing production code                                      |
-| `test-package`            | `test` runs this part on its own, the only part today                    |
 | `chore`    | Maintenance tasks that don't affect source code or tests (dependency bumps, config tweaks, .gitignore)  |
 | `ci`       | Changes to CI/CD configuration and scripts (GitHub Actions, workflows, pipelines)                       |
 | `build`    | Changes to the build system or external dependencies (Cargo.toml, justfile)                             |

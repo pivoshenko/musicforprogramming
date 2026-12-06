@@ -53,7 +53,7 @@ Both binaries must be on `PATH`: `mfp` autostarts `mfp-daemon` when nothing is l
 
 ## Usage
 
-Run `mfp` with no arguments for the TUI and with a subcommand it prints one line and exits, so it composes with anything:
+Run `mfp` with no arguments for the TUI. With a subcommand it prints one line and exits, so it composes with anything:
 
 ```sh
 mfp play
@@ -78,9 +78,9 @@ mfp self update --json   # the same as a document
 
 `self update` downloads the release archive for this target, verifies it against the release's
 `checksums.txt`, and replaces `mfp` and `mfp-daemon` as a pair. It refuses when Homebrew or cargo
-installed this copy, naming the command that belongs to that install instead. The running daemon is
-left alone - it outlives every client on purpose - so `mfp shutdown` is what restarts it on the new
-version.
+installed this copy, naming the command that belongs to that install instead. It leaves the running
+daemon alone, because the daemon outlives every client on purpose, so `mfp shutdown` is what restarts
+it on the new version.
 
 Once a day, in the background, `mfp` asks GitHub what the latest release is and records the answer
 under `~/.cache/mfp`. A later run mentions it: on stderr after a subcommand, and in the header of the
