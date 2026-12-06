@@ -7,19 +7,12 @@ version = "1.4.3"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT"
+authors = ["Volodymyr Pivoshenko <contact@pivoshenko.dev>"]
 repository = "https://github.com/pivoshenko/musicforprogramming"
 homepage = "https://github.com/pivoshenko/musicforprogramming"
 keywords = ["music", "player", "terminal", "tui", "audio"]
 categories = ["command-line-utilities", "multimedia::audio"]
 
-# Enforced by `cargo clippy --workspace --all-targets -- -D warnings`, which CI runs on
-# every pull request. Each crate opts in with `[lints] workspace = true`.
-#
-# `unsafe_code` is not forbidden: the daemon and client call libc directly (statvfs,
-# getuid, signal handlers), which is what `undocumented_unsafe_blocks` guards. The
-# pedantic and nursery groups stay off: they produce ~450 hits here, almost all of them
-# cosmetic (unreadable_literal, must_use_candidate), and a gate nobody can keep green is
-# a gate that gets turned off.
 [workspace.lints.rust]
 rust_2018_idioms = { level = "deny", priority = -1 }
 unsafe_op_in_unsafe_fn = "deny"
@@ -28,19 +21,14 @@ unused_qualifications = "deny"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 perf = { level = "warn", priority = -1 }
-# Async correctness: a std guard held across an await deadlocks the runtime
 await_holding_invalid_type = "deny"
 await_holding_lock = "deny"
 dbg_macro = "warn"
-# A panic in production code should be a deliberate, annotated exception. Test code is
-# exempted by clippy.toml, where unwrap is the right way to assert
 expect_used = "deny"
-# Equality on a float is usually a bug; the one place it is not is annotated
 float_cmp = "deny"
 panic = "deny"
 redundant_clone = "deny"
 todo = "warn"
-# Every unsafe block states the contract it is upholding
 undocumented_unsafe_blocks = "deny"
 unwrap_used = "deny"
 
@@ -50,9 +38,6 @@ lto = "fat"
 strip = "symbols"
 
 [workspace.dependencies]
-# The version is not redundant with the path: cargo publish rejects a path dependency
-# that carries none, and cargo-deny reads its absence as a wildcard. The release
-# workflow rewrites it alongside the workspace version
 mfp-core = { path = "crates/mfp-core", version = "1.4.3" }
 
 anyhow = "1.0.105"
@@ -64,8 +49,6 @@ flate2 = "1.1.11"
 libc = "0.2.191"
 quick-xml = "0.42.0"
 ratatui = "0.30.2"
-# reqwest 0.13 enables rustls through its default features; the feature is not called
-# `rustls-tls` as it was in 0.12
 reqwest = { version = "0.13.5", features = ["stream"] }
 rustfft = "6.4.1"
 rodio = "0.22.2"
