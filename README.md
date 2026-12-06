@@ -2,7 +2,7 @@
   <a href="https://github.com/pivoshenko/musicforprogramming">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/pivoshenko/musicforprogramming/main/assets/preview_social_dark.svg" />
-      <img alt="musicforprogramming - a terminal player for musicforprogramming.net, written in Rust" src="https://raw.githubusercontent.com/pivoshenko/musicforprogramming/main/assets/preview_social_light.svg" width="800" />
+      <img alt="musicforprogramming - a terminal player for musicforprogramming.net, written in Rust" src="https://raw.githubusercontent.com/pivoshenko/musicforprogramming/main/assets/preview_social_light.svg" width="640" />
     </picture>
   </a>
 </p>
