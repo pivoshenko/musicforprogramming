@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/mfp-core", "crates/mfp-daemon", "crates/mfp-tui"]
 
 [workspace.package]
-version = "1.4.3"
+version = "1.4.4"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT"
@@ -38,7 +38,7 @@ lto = "fat"
 strip = "symbols"
 
 [workspace.dependencies]
-mfp-core = { path = "crates/mfp-core", version = "1.4.3" }
+mfp-core = { path = "crates/mfp-core", version = "1.4.4" }
 
 anyhow = "1.0.105"
 base64 = "0.22.1"
