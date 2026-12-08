@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [1.4.4] - 2026-12-07
+## [1.4.4] - 2026-12-08
 
 ### Bug fixes
 
@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Build
 
+- **deps**: Bump serde_json to 1.0.157
 - Add workspace author and drop comments in Cargo manifests
 - **just**: Trim the justfile to the base recipe set
 - **just**: Scan git history for leaks with betterleaks
@@ -39,6 +40,10 @@ All notable changes to this project will be documented in this file.
 - **herdr**: Remove the herdr plugin
 - Drop the claude code gitignore entry
 - Align gitignore with github/gitignore templates
+
+### Release
+
+- V1.4.4
 
 ## [1.4.3] - 2026-11-28
 
