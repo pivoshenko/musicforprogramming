@@ -2,6 +2,44 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.4] - 2026-12-07
+
+### Bug fixes
+
+- **mfp-tui**: End quietly on sigpipe when stdout closes early
+- **mfp-daemon**: Defer to a racing daemon instead of failing to bind
+
+### Build
+
+- Add workspace author and drop comments in Cargo manifests
+- **just**: Trim the justfile to the base recipe set
+- **just**: Scan git history for leaks with betterleaks
+- **just**: Drop cargo upgrade from the update recipe
+- **deps**: Bump workspace dependencies
+
+### CI/CD
+
+- Add betterleaks secret scan job
+- **release**: Align gh release create flags
+
+### Design
+
+- **assets**: Drop the tagline from the social preview
+
+### Documentation
+
+- **readme**: Shrink the social preview card
+- Tighten prose and fix stale lines in docs
+- Document the audit-leaks recipe
+
+### Miscellaneous
+
+- Match editorconfig blocks to the languages in the repo
+- **claude**: Add the verify-mfp verification skill
+- **herdr**: Remove the herdr plugin
+- Drop the claude code gitignore entry
+- Align gitignore with github/gitignore templates
+
 ## [1.4.3] - 2026-11-28
 
 ### Build
@@ -18,6 +56,10 @@ All notable changes to this project will be documented in this file.
 ### Documentation
 
 - Describe zizmor audit, refresh recipe and lint config
+
+### Release
+
+- V1.4.3
 
 ## [1.4.2] - 2026-11-20
 
