@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04-arm, macos-15]
+        os: [ubuntu-26.04-arm, macos-26]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -67,7 +67,7 @@ jobs:
         run: just test-package
 
   ci-leaks:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
     steps:
@@ -95,7 +95,7 @@ jobs:
         run: just audit-leaks
 
   ci-workflows:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     permissions:
       contents: read
     steps:
