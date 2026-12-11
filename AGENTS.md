@@ -15,7 +15,7 @@ is chmodded through `PermissionsExt`, so there is no Windows target and CI has n
 `just` is the task runner - `just --list` for the full set, or the recipe table in `CONTRIBUTING.md`.
 `just check` is `lint` + `audit` + `test`, and CI runs those same recipes, so a green
 `just check` locally means a green CI. `audit` also runs `betterleaks` over the git history (CI's `ci-leaks` job) and `zizmor` over `.github/workflows` (CI's
-`ci-workflows` job), with `.github/zizmor.yml` allowing version-tag action refs.
+`ci-workflows` job), with `.github/zizmor.yaml` allowing version-tag action refs.
 
 ```bash
 cargo test -p mfp-core                  # one crate
