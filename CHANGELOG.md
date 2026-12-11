@@ -6,38 +6,38 @@ All notable changes to this project will be documented in this file.
 
 ### Bug fixes
 
-- **mfp-tui**: End quietly on sigpipe when stdout closes early
-- **mfp-daemon**: Defer to a racing daemon instead of failing to bind
+- [mfp-tui] End quietly on sigpipe when stdout closes early
+- [mfp-daemon] Defer to a racing daemon instead of failing to bind
 
 ### Build
 
-- **deps**: Bump serde_json to 1.0.157
+- [deps] Bump serde_json to 1.0.157
 - Add workspace author and drop comments in Cargo manifests
-- **just**: Trim the justfile to the base recipe set
-- **just**: Scan git history for leaks with betterleaks
-- **just**: Drop cargo upgrade from the update recipe
-- **deps**: Bump workspace dependencies
+- [just] Trim the justfile to the base recipe set
+- [just] Scan git history for leaks with betterleaks
+- [just] Drop cargo upgrade from the update recipe
+- [deps] Bump workspace dependencies
 
 ### CI/CD
 
 - Add betterleaks secret scan job
-- **release**: Align gh release create flags
+- [release] Align gh release create flags
 
 ### Design
 
-- **assets**: Drop the tagline from the social preview
+- [assets] Drop the tagline from the social preview
 
 ### Documentation
 
-- **readme**: Shrink the social preview card
+- [readme] Shrink the social preview card
 - Tighten prose and fix stale lines in docs
 - Document the audit-leaks recipe
 
 ### Miscellaneous
 
 - Match editorconfig blocks to the languages in the repo
-- **claude**: Add the verify-mfp verification skill
-- **herdr**: Remove the herdr plugin
+- [claude] Add the verify-mfp verification skill
+- [herdr] Remove the herdr plugin
 - Drop the claude code gitignore entry
 - Align gitignore with github/gitignore templates
 
@@ -49,10 +49,10 @@ All notable changes to this project will be documented in this file.
 
 ### Build
 
-- **just**: Audit the whole repository with zizmor
-- **deps**: Refresh lockfile
+- [just] Audit the whole repository with zizmor
+- [deps] Refresh lockfile
 - Widen clippy lint set and optimize release profile
-- **just**: Add workflow audit and refresh recipes
+- [just] Add workflow audit and refresh recipes
 
 ### CI/CD
 
@@ -80,14 +80,14 @@ All notable changes to this project will be documented in this file.
 
 ### Build
 
-- **justfile**: Split recipes into package parts
-- **deps**: Upgrade cargo dependencies
-- **justfile**: Rename run to run-app
-- **justfile**: Build the whole cargo workspace
+- [justfile] Split recipes into package parts
+- [deps] Upgrade cargo dependencies
+- [justfile] Rename run to run-app
+- [justfile] Build the whole cargo workspace
 - Standardize just recipes
-- **deps**: Update dependencies
-- **deps**: Bump tokio and webpki crates to clear RUSTSEC advisories
-- **deps**: Upgrade rustls to clear RUSTSEC-2026-0346..0349
+- [deps] Update dependencies
+- [deps] Bump tokio and webpki crates to clear RUSTSEC advisories
+- [deps] Upgrade rustls to clear RUSTSEC-2026-0346..0349
 
 ### CI/CD
 
@@ -100,7 +100,7 @@ All notable changes to this project will be documented in this file.
 
 ### Miscellaneous
 
-- **daemon**: Apply rustfmt to the audio engine
+- [daemon] Apply rustfmt to the audio engine
 
 ### Release
 
@@ -110,7 +110,7 @@ All notable changes to this project will be documented in this file.
 
 ### Features
 
-- **audio**: Play the control tick when the daemon shuts down
+- [audio] Play the control tick when the daemon shuts down
 
 ### Release
 
@@ -120,15 +120,15 @@ All notable changes to this project will be documented in this file.
 
 ### Documentation
 
-- **readme**: Square off the screenshot's shadow and corners
-- **readme**: Add a screenshot of the interface
+- [readme] Square off the screenshot's shadow and corners
+- [readme] Add a screenshot of the interface
 - Trim source comments to what a signature cannot say
-- **readme**: Open with why the player exists
-- **readme**: Show the herdr logo beside its heading
+- [readme] Open with why the player exists
+- [readme] Show the herdr logo beside its heading
 
 ### Features
 
-- **audio**: Play the site's control tick on transport changes
+- [audio] Play the site's control tick on transport changes
 
 ### Release
 
@@ -138,11 +138,11 @@ All notable changes to this project will be documented in this file.
 
 ### Bug fixes
 
-- **tui**: Start the daemon in its own session
+- [tui] Start the daemon in its own session
 
 ### Documentation
 
-- **herdr**: Describe the plugin as it is now built
+- [herdr] Describe the plugin as it is now built
 
 ### Style
 
@@ -156,18 +156,18 @@ All notable changes to this project will be documented in this file.
 
 ### Bug fixes
 
-- **tui**: Detach on ctrl+c instead of shutting the daemon down
+- [tui] Detach on ctrl+c instead of shutting the daemon down
 
 ### Documentation
 
 - Move the crate layout to the contributor guide
-- **readme**: Group install and the plugin under an overview heading
+- [readme] Group install and the plugin under an overview heading
 
 ### Features
 
-- **herdr**: Start the daemon outside the pane
-- **herdr**: Install the player from the plugin when it is missing
-- **herdr**: Add a plugin that drives the player from Herdr
+- [herdr] Start the daemon outside the pane
+- [herdr] Install the player from the plugin when it is missing
+- [herdr] Add a plugin that drives the player from Herdr
 
 ### Release
 
@@ -177,11 +177,11 @@ All notable changes to this project will be documented in this file.
 
 ### Documentation
 
-- **readme**: Drop cargo from the installation methods
+- [readme] Drop cargo from the installation methods
 
 ### Features
 
-- **tui**: Add self update and a background version-check notice
+- [tui] Add self update and a background version-check notice
 
 ### Release
 
@@ -215,8 +215,8 @@ All notable changes to this project will be documented in this file.
 
 ### Documentation
 
-- **readme**: Credit musicforprogramming.net and note the unofficial status
-- **readme**: Recolour the badges to the brand palette
+- [readme] Credit musicforprogramming.net and note the unofficial status
+- [readme] Recolour the badges to the brand palette
 - Serve the installer from pivoshenko.dev/mfp.sh
 
 ### Release
@@ -237,9 +237,9 @@ All notable changes to this project will be documented in this file.
 
 ### Design
 
-- **assets**: Drop the comments and trim the preview canvas
-- **assets**: Redraw the social preview as the analyser band
-- **assets**: Add the social preview cards
+- [assets] Drop the comments and trim the preview canvas
+- [assets] Redraw the social preview as the analyser band
+- [assets] Add the social preview cards
 
 ### Documentation
 
@@ -250,7 +250,7 @@ All notable changes to this project will be documented in this file.
 
 ### Features
 
-- **cli**: Report the version with --version
+- [cli] Report the version with --version
 - Add the musicforprogramming.net terminal player
 
 ### Miscellaneous
@@ -260,7 +260,7 @@ All notable changes to this project will be documented in this file.
 
 ### Testing
 
-- **audio**: Ignore the end-of-stream test without a device
+- [audio] Ignore the end-of-stream test without a device
 
 ### Release
 
