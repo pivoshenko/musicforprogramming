@@ -8,21 +8,15 @@ three-crate cargo workspace: `mfp-core` (shared model, wire protocol, config, pa
 
 macOS and Linux only. The client reaches the daemon over a Unix domain socket and the state directory
 is chmodded through `PermissionsExt`, so there is no Windows target and CI has no Windows leg.
-`AGENTS.md` is a symlink to this file.
+
+## Docs
+
+- `CONTRIBUTING.md` - requirements and setup, the [`just`](https://github.com/casey/just) command table, running a subset of the tests, branch and commit conventions, and the pull request gate
+- `docs/deployment/ci_cd.md` - the CI and release workflows and the [betterleaks](https://github.com/betterleaks/betterleaks) and [zizmor](https://github.com/zizmorcore/zizmor) audit exceptions
 
 ## Commands
 
-`just` is the task runner - `just --list` for the full set, or the recipe table in `CONTRIBUTING.md`.
-`just check` is `lint` + `audit` + `test`, and CI runs those same recipes, so a green
-`just check` locally means a green CI. `audit` also runs `betterleaks` over the git history (CI's `ci-leaks` job) and `zizmor` over `.github/workflows` (CI's
-`ci-workflows` job), with `.github/zizmor.yaml` allowing version-tag action refs.
-
-```bash
-cargo test -p mfp-core                  # one crate
-cargo test seek                         # by test-name substring
-cargo test -- --nocapture               # keep stdout
-cargo test -p mfp-daemon -- --ignored   # the tests skipped by default
-```
+Requirements, setup, the `just` recipes, and how to run a subset of the tests are in [`CONTRIBUTING.md`](CONTRIBUTING.md). The CI jobs that run them and the release workflow are in [`docs/deployment/ci_cd.md`](docs/deployment/ci_cd.md).
 
 The default run is hermetic - no network, no audio device - so a failure is a real failure rather
 than a sandbox artifact. Anything that needs the real world is `#[ignore]`d with its reason in the
@@ -42,8 +36,8 @@ detaches and `q` is the one key that shuts the daemon down. It exits only on an 
 autostarts `mfp-daemon` when nothing is listening on the socket, looking beside itself and then on
 `PATH`; `$MFP_DAEMON` overrides.
 
-**Concurrency.** `rodio` blocks and wants an OS thread of its own, while the socket server and the
-downloads want `tokio`. `audio/` runs on one dedicated thread consuming a command channel and never
+**Concurrency.** [`rodio`](https://github.com/RustAudio/rodio) blocks and wants an OS thread of its own, while the socket server and the
+downloads want [`tokio`](https://github.com/tokio-rs/tokio). `audio/` runs on one dedicated thread consuming a command channel and never
 awaits; everything else runs on the runtime and never blocks on audio. They meet at
 `state::SharedState` (an `Arc<Mutex<StateSnapshot>>`), with `StateStore` (`state.json`) as the durable
 layer beneath it. `state::lock` recovers from poisoning rather than propagating it.
@@ -53,7 +47,7 @@ layer beneath it. `state::lock` recovers from poisoning rather than propagating 
 unsolicited `EventFrame` carrying a whole `StateSnapshot`, never a delta. Pushes are level-triggered
 on a poll of the shared state, not edge-triggered per change, so socket traffic stays bounded however
 chatty playback becomes. `mfp-tui/src/client.rs` is a synchronous `UnixStream` with read timeouts on
-purpose - the interface is a blocking `ratatui` loop, not a second async runtime.
+purpose - the interface is a blocking [`ratatui`](https://github.com/ratatui/ratatui) loop, not a second async runtime.
 
 **Dispatch seam.** `ipc/server.rs` defines the `Player` trait and dispatches against it rather than
 against the engine, so framing, ordering, error codes, and the lifecycle are testable over a real
@@ -76,7 +70,7 @@ reaches the analyser's tap.
 reaches GitHub rather than the site. `mod.rs` resolves the latest release and decides whether this
 copy is ours to replace, `install.rs` verifies an archive and swaps `mfp` and `mfp-daemon` as a pair,
 and `notice.rs` is the once-a-day background check whose answer lands in `~/.cache/mfp` for a later
-run to mention. Nothing here is on any playback path, and `reqwest`'s blocking client is used on
+run to mention. Nothing here is on any playback path, and [`reqwest`](https://github.com/seanmonstar/reqwest)'s blocking client is used on
 purpose: the client is synchronous and two HTTP requests do not justify a runtime.
 
 **Exit codes.** `0` ok, `1` the daemon rejected the command, `2` usage error, `3` the daemon was
@@ -108,11 +102,11 @@ unreachable. They are part of the CLI's contract with whatever scripts it.
 - Never fetch the catalog on a timer or in the background. Every catalog request is reached from
   `cache::load`, called only when a user action needs data the cache cannot satisfy. The once-a-day
   version check is the one background request, and it touches nothing the player reads
-- Never bump the version by hand. Releases are `workflow_dispatch`-only, and git-cliff resolves the
+- Never bump the version by hand. Releases are `workflow_dispatch`-only, and [git-cliff](https://github.com/orhun/git-cliff) resolves the
   version, bumps `Cargo.toml`, tags, and publishes
 - Never let the version check make a command slower or make one fail. It runs on a detached thread,
   every error is dropped, and what is ever displayed is what a *previous* check recorded
-- Never write over a binary a package manager placed. `self update` refuses under Homebrew and cargo
+- Never write over a binary a package manager placed. `self update` refuses under [Homebrew](https://brew.sh) and cargo
   and names their upgrade command instead, because a swapped binary is an install that reports itself
   as healthy while no longer matching the hash its manager recorded
 - Never unpack a release archive to a path the archive chose. An entry is matched by file name, read
@@ -140,7 +134,7 @@ run against a scratch instance.
 ## Conventions
 
 - The source carries no explanatory comments. Three exceptions are load-bearing and must stay: the
-  `///` lines on the `clap` subcommand enums in `mfp-tui/src/cli.rs`, which are what `mfp --help`
+  `///` lines on the [`clap`](https://github.com/clap-rs/clap) subcommand enums in `mfp-tui/src/cli.rs`, which are what `mfp --help`
   prints, the `// SAFETY:` line above every `unsafe` block, which the workspace's
   `undocumented_unsafe_blocks = "deny"` requires, and the doc comments on `mfp-core`'s public API,
   which is a published surface. Those are one or two lines each and state only what the signature
@@ -166,4 +160,4 @@ run against a scratch instance.
 - `ui/anim.rs` reads no clock: every function maps a tick count the event loop owns to that tick's
   frame, so the loop can stop ticking and still draw a correct resting frame
 - `ui/theme.rs` is the only file holding hex values; widgets ask for a role, never a hue
-- Commits and branches follow `CONTRIBUTING.md`: Conventional Commits with a crate or module scope
+- Commits and branches follow `CONTRIBUTING.md`: [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) with a crate or module scope

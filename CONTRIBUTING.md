@@ -7,14 +7,13 @@
     - [How to Submit an Enhancement](#how-to-submit-an-enhancement)
   - [Code Contributions](#code-contributions)
     - [Local Development](#local-development)
-    - [CI/CD](#cicd)
     - [Branches](#branches)
     - [Commits](#commits)
     - [Pull Requests](#pull-requests)
 
 Thank you for taking the time to contribute.
 
-These guidelines keep contributions consistent and easy to review across repositories. They are guidance, not hard instructions, and maintainers may adapt them when needed.
+These guidelines are intended to make contributions consistent and easy to review across repositories. They are guidance, not hard instructions, and maintainers may adapt them when needed.
 
 ## Reporting Bugs
 
@@ -35,8 +34,7 @@ Open a bug report and provide the following:
 - Relevant environment details (for example OS, runtime, browser, framework versions)
 - Logs, stack traces, screenshots, or recordings when useful
 
-If the issue is intermittent, describe how often it happens and known triggers.
-If the issue appeared after a change, mention the last known working version or commit if available.
+If the issue is intermittent, describe how often it happens and known triggers. If the issue appeared after a change, mention the last known working version or commit if available.
 
 ## Suggesting Enhancements
 
@@ -57,45 +55,39 @@ Concrete examples, API sketches, UI mockups, or references are helpful when rele
 
 ## Code Contributions
 
-### Layout
-
-| Crate        | What it holds                                                           |
-| ------------ | ----------------------------------------------------------------------- |
-| `mfp-core`   | Episode and catalog model, the wire protocol, config, every path        |
-| `mfp-daemon` | Audio engine, streaming and downloads, the socket server, durable state |
-| `mfp-tui`    | The `mfp` binary: argument parsing, the socket client, the interface    |
-
 ### Local Development
 
-This project needs a Rust toolchain (`cargo`) matching `rust-toolchain.toml`, and `libasound2-dev` on Linux - `rodio` links against ALSA. macOS needs nothing beyond the toolchain.
+This project needs a Rust toolchain (`cargo`) matching `rust-toolchain.toml`, and `libasound2-dev` on Linux - [`rodio`](https://github.com/RustAudio/rodio) links against [ALSA](https://www.alsa-project.org). macOS needs nothing beyond the toolchain to build and test. `just audit` also needs [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) for `audit-package`, [`betterleaks`](https://github.com/betterleaks/betterleaks) (`brew install betterleaks`) for `audit-leaks`, and [`zizmor`](https://github.com/zizmorcore/zizmor) (`brew install zizmor`) for `audit-workflows`.
+
 This project uses [`just`](https://github.com/casey/just) as its task runner. Run `just --list` for the full set; these are the ones you need day to day:
 
 | Command                   | What it does                                                             |
 | ------------------------- | ------------------------------------------------------------------------ |
-| `install`                 | Fetches the crate dependencies into the cargo cache                      |
-| `install-package`         | `install` runs this part on its own, the only part today                 |
-| `format`                  | Applies Clippy autofixes, then reformats the Rust sources in place       |
-| `format-package`          | `format` runs this part on its own, the only part today                  |
-| `lint`                    | Checks formatting, then runs Clippy on all targets, denying warnings     |
-| `lint-package`            | `lint` runs this part on its own, the only part today                    |
-| `audit`                   | Checks licences, advisories, and banned crates with cargo-deny, scans the git history for leaked secrets with betterleaks, then audits the workflows with zizmor |
-| `audit-package`           | `audit` runs this part on its own: the cargo-deny checks                 |
-| `audit-leaks`             | `audit` runs this part on its own: betterleaks over the git history      |
-| `audit-workflows`         | `audit` runs this part on its own: `zizmor` over `.github/workflows`     |
-| `test`                    | Runs the workspace tests                                                 |
-| `test-package`            | `test` runs this part on its own, the only part today                    |
-| `check`                   | Runs `lint`, `audit`, and `test`                                         |
-| `refresh`                 | Runs `install`, `update`, `format`, then `check`                         |
-| `update`                  | Bumps every `Cargo.toml` dependency to its latest release, breaking ones included, then refreshes the lockfile, then repins the workflow actions; needs `cargo-edit` (`cargo install cargo-edit`) |
-| `update-package`          | `update` runs this part on its own: the dependency bumps and the lockfile |
+| `just install`            | Fetches the crate dependencies into the cargo cache                      |
+| `just install-package`    | `install` runs this part on its own, the only part today                 |
+| `just format`             | Applies [Clippy](https://github.com/rust-lang/rust-clippy) autofixes, then reformats the Rust sources in place |
+| `just format-package`     | `format` runs this part on its own, the only part today                  |
+| `just lint`               | Checks formatting, then runs Clippy on all targets, denying warnings     |
+| `just lint-package`       | `lint` runs this part on its own, the only part today                    |
+| `just audit`              | Checks licences, advisories, and banned crates with cargo-deny, scans the git history for leaked secrets with betterleaks, then audits the workflows with zizmor |
+| `just audit-package`      | `audit` runs this part on its own: the cargo-deny checks                 |
+| `just audit-leaks`        | `audit` runs this part on its own: betterleaks over the git history      |
+| `just audit-workflows`    | `audit` runs this part on its own: `zizmor` over `.github/workflows`     |
+| `just test`               | Runs the workspace tests                                                 |
+| `just test-package`       | `test` runs this part on its own, the only part today                    |
+| `just check`              | Runs `lint`, `audit`, and `test`                                         |
+| `just refresh`            | Runs `install`, `update`, `format`, then `check`                         |
+| `just update`             | Refreshes `Cargo.lock` within the `Cargo.toml` requirements              |
+| `just update-package`     | `update` runs this part on its own, the only part today                  |
 
-`audit-leaks` needs `betterleaks` (`brew install betterleaks`), and `audit-workflows` needs `zizmor` (`brew install zizmor`).
+The default run is hermetic - nothing issues a network request and nothing opens an audio device - so a failure is a real failure rather than a sandbox artifact. Tests that need a daemon bring up their own against a scratch instance, which is why every path in `mfp-core/src/paths.rs` carries an `$MFP_*` override. To run part of it:
 
-1. Fork the repository and create a branch for your change
-2. Set up the project with `just install`, then make your change
-3. Run `just check` and fix anything it reports before opening a pull request
-
-The default run is hermetic - nothing issues a network request and nothing opens an audio device - so a failure is a real failure rather than a sandbox artifact. Tests that need a daemon bring up their own against a scratch instance, which is why every path in `mfp-core/src/paths.rs` carries an `$MFP_*` override.
+```bash
+cargo test -p mfp-core                  # one crate
+cargo test seek                         # by test-name substring
+cargo test -- --nocapture               # keep stdout
+cargo test -p mfp-daemon -- --ignored   # the tests skipped by default
+```
 
 The tests that do touch the real world are `#[ignore]`d with the reason in the attribute, and are run explicitly:
 
@@ -105,26 +97,18 @@ cargo test -p mfp-daemon --test end_to_end -- --ignored --nocapture
 
 That one streams a real episode and is audible; the player has no volume of its own, so turn the system volume down first.
 
-The lint set in `Cargo.toml` denies the `clippy::all` group and a handful of defect-catching lints, and leaves the pedantic and nursery groups off. `unwrap`, `expect`, and `panic` are denied in production code and allowed in tests (`clippy.toml` plus a per-crate `cfg_attr`), where a panic is the failure report. Clippy runs with `-D warnings`, so a warning is a build failure.
+1. Fork the repository and clone your fork locally
+2. Create a branch using the naming pattern described below
+3. Run `just install`, make your changes, then run `just check` before opening a pull request
 
 > [!IMPORTANT]
 > Behavioral code changes should include or update tests.
 
-### CI/CD
-
-Workflows live in `.github/workflows`:
-
-| Workflow | Trigger                                            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CI       | Push to `main`, pull requests, `workflow_dispatch` | `ci-package` runs on `ubuntu-26.04-arm` and `macos-26`: stable toolchain with rustfmt and Clippy over a cached cargo registry, ALSA headers on Linux, then format check, lint, audit, and test through the `*-package` recipes. The audit step installs and runs cargo-deny on the Linux leg only; there is no separate audit job. `ci-leaks` on `ubuntu-26.04-arm` checks out the full history, installs just and the pinned betterleaks 1.10.1 release (its SHA-256 checked), then runs `just audit-leaks`. `ci-workflows` runs on `ubuntu-26.04-arm` and audits the workflow files with zizmor. There is no Windows leg - the client speaks over a Unix domain socket                                                                                                                                                               |
-| Release  | `workflow_dispatch` (optional `version` input)     | Five chained jobs: `tag` resolves the next version from the commit history with git-cliff or from the optional input, bumps `Cargo.toml` and the lockfile, regenerates `CHANGELOG.md`, then commits and pushes `main` with the `v<version>` tag, and hands the generated release notes to the `release` job as an artifact; `build` cross-compiles release binaries for four targets (`x86_64` and `aarch64`, each for `unknown-linux-gnu` and `apple-darwin`), packaging `mfp` and `mfp-daemon` into a per-target `.tar.gz`; `release` publishes the GitHub Release with those notes, every archive, and a `checksums.txt`; then `publish-crates` publishes `mfp-core`, `mfp-daemon`, and `mfp-tui` to Crates.io in dependency order, and `update-homebrew` pushes a refreshed `Formula/musicforprogramming.rb` to `pivoshenko/homebrew-tap` |
-
-CI must be green before a pull request is merged.
+What CI runs, how a release ships, and the audit exceptions are in [`docs/deployment/ci_cd.md`](docs/deployment/ci_cd.md).
 
 ### Branches
 
-Branch names follow the pattern `<type>/<short-description>` using the same type prefixes as commits.
-The description should be lowercase kebab-case, brief, and specific enough to identify the change at a glance.
+Branch names follow the pattern `<type>/<short-description>` using the same type prefixes as commits. The description should be lowercase kebab-case, brief, and specific enough to identify the change at a glance.
 
 Examples:
 
@@ -135,7 +119,7 @@ docs/document-socket-overrides
 refactor/split-spectrum-smoothing
 ```
 
-A branch covering multiple unrelated changes should be split. One concern per branch makes review and bisect easier.
+A branch covering multiple unrelated changes should be split. One concern per branch makes review and bisect much easier.
 
 ### Commits
 
@@ -152,9 +136,9 @@ This project follows [Conventional Commits](https://www.conventionalcommits.org/
 ```
 
 - **type** - one of the prefixes from the table below
-- **scope** - the crate, module, or command being changed (e.g. `audio`, `catalog`, `ipc`, `tui`, `download`, `seek`); omit when the change is truly cross-cutting
+- **scope** - the module, command, or area being changed (e.g. `tui`, `audio`, `daemon`, `cli`, `herdr`, `readme`); omit when the change is truly cross-cutting
 - **subject** - imperative mood, lowercase, no trailing period, 72 characters or fewer
-- **body** - optional; use it to explain _why_, not _what_; wrap at 72 characters
+- **body** - optional; use it to explain *why*, not *what*; wrap at 72 characters
 
 **Type prefixes**
 
@@ -167,19 +151,20 @@ This project follows [Conventional Commits](https://www.conventionalcommits.org/
 | `test`     | Adding, updating, or fixing tests without changing production code                                      |
 | `chore`    | Maintenance tasks that don't affect source code or tests (dependency bumps, config tweaks, .gitignore)  |
 | `ci`       | Changes to CI/CD configuration and scripts (GitHub Actions, workflows, pipelines)                       |
-| `build`    | Changes to the build system or external dependencies (Cargo.toml, justfile)                             |
+| `build`    | Changes to the build system or external dependencies (manifests, build scripts, justfile)               |
 | `perf`     | A code change that improves performance without altering functionality                                  |
 | `style`    | Formatting-only changes (whitespace, semicolons, linting) with no logic changes                         |
 | `design`   | Changes to visual or UI design assets and layout                                                        |
 | `revert`   | Reverts a previous commit (reference the reverted commit hash in the body)                              |
+| `release`  | The version and changelog commit the Release workflow creates; never written by hand                    |
 
 **Examples**
 
 ```
 feat(tui): add a random-episode key to the catalog pane
-fix(seek): rebuild the decoder chain instead of seeking in place
-refactor(catalog): fold enrichment failures into a partial catalog
-docs(paths): document the $MFP_* overrides needed to isolate an instance
+fix(audio): rebuild the decoder chain instead of seeking in place
+refactor(daemon): fold enrichment failures into a partial catalog
+docs(readme): document the $MFP_* overrides needed to isolate an instance
 ```
 
 ### Pull Requests
@@ -187,7 +172,8 @@ docs(paths): document the $MFP_* overrides needed to isolate an instance
 - Fill out the pull request template completely
 - Keep the pull request focused and scoped to one change set
 - Ensure tests and checks pass before requesting review
-- Update documentation when behavior or interfaces change; a change to the wire protocol, the paths, or the key bindings also changes `README.md`
+- CI must be green before a pull request is merged
+- Update documentation when behavior or interfaces change
 - Respond to review feedback and keep the branch up to date with the target branch
 
 Maintainers may ask for changes, additional tests, or scope adjustments before merging.

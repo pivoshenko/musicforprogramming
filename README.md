@@ -77,7 +77,7 @@ mfp self update --json   # the same as a document
 ```
 
 `self update` downloads the release archive for this target, verifies it against the release's
-`checksums.txt`, and replaces `mfp` and `mfp-daemon` as a pair. It refuses when Homebrew or cargo
+`checksums.txt`, and replaces `mfp` and `mfp-daemon` as a pair. It refuses when [Homebrew](https://brew.sh) or cargo
 installed this copy, naming the command that belongs to that install instead. It leaves the running
 daemon alone, because the daemon outlives every client on purpose, so `mfp shutdown` is what restarts
 it on the new version.
