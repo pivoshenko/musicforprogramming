@@ -22,13 +22,15 @@ jobs:
       tag: v${{ steps.version.outputs.version }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7 # zizmor: ignore[artipacked]
+        uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install git-cliff
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
         with:
+          version: v2.14.2
           args: --version
 
       - name: Add git-cliff to PATH
@@ -65,9 +67,9 @@ jobs:
           cargo update --workspace
 
       - name: Generate changelog
-        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
-        with:
-          args: --tag v${{ steps.version.outputs.version }} --output CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: git-cliff --tag "v${VERSION}" --output CHANGELOG.md
 
       - name: Commit and tag
         env:
@@ -80,7 +82,6 @@ jobs:
             git commit -m "release: v${VERSION}"
           fi
           git tag "v${VERSION}"
-          git push origin main --tags
 
       - name: Generate release notes
         run: git-cliff --latest --strip header --output notes.md
@@ -90,6 +91,17 @@ jobs:
         with:
           name: notes
           path: notes.md
+
+      # The write token lives only in this git-only step and goes in as a one-off header, so nothing
+      # on disk or in an earlier step, git-cliff included, can read it
+      - name: Push the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH}"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" push origin main "refs/tags/v${VERSION}"
 
   build:
     needs: tag
@@ -198,6 +210,7 @@ jobs:
   publish-crates:
     needs: [tag, release]
     runs-on: ubuntu-26.04-arm
+    environment: release
     permissions:
       contents: read
       id-token: write
@@ -208,11 +221,8 @@ jobs:
           ref: ${{ needs.tag.outputs.tag }}
           persist-credentials: false
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: stable
-
+      # No toolchain action next to id-token: the runner's rustup installs the toolchain pinned in
+      # rust-toolchain.toml on the first cargo call
       - name: Install audio dependencies
         run: |
           sudo apt-get update
@@ -233,6 +243,7 @@ jobs:
   update-homebrew:
     needs: [tag, release]
     runs-on: ubuntu-26.04-arm
+    environment: release
     permissions:
       contents: read
     steps:
@@ -250,7 +261,6 @@ jobs:
 
       - name: Update Homebrew formula
         env:
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
           VERSION="${TAG#v}"
@@ -299,7 +309,7 @@ jobs:
           end
           FORMULA
 
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/pivoshenko/homebrew-tap.git" tap
+          git clone https://github.com/pivoshenko/homebrew-tap.git tap
           mkdir -p tap/Formula
           cp formula.rb tap/Formula/musicforprogramming.rb
           cd tap
@@ -307,4 +317,14 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Formula/musicforprogramming.rb
           git commit -m "musicforprogramming ${VERSION}"
-          git push
+
+      # The tap token lives only in this git-only step and goes in as a one-off header, never into
+      # the clone's remote URL on disk
+      - name: Push Homebrew formula
+        working-directory: tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$TAP_TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH}"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" push
