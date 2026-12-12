@@ -61,24 +61,24 @@ This project needs a Rust toolchain (`cargo`) matching `rust-toolchain.toml`, an
 
 This project uses [`just`](https://github.com/casey/just) as its task runner. Run `just --list` for the full set; these are the ones you need day to day:
 
-| Command                   | What it does                                                             |
-| ------------------------- | ------------------------------------------------------------------------ |
-| `just install`            | Fetches the crate dependencies into the cargo cache                      |
-| `just install-package`    | `install` runs this part on its own, the only part today                 |
-| `just format`             | Applies [Clippy](https://github.com/rust-lang/rust-clippy) autofixes, then reformats the Rust sources in place |
-| `just format-package`     | `format` runs this part on its own, the only part today                  |
-| `just lint`               | Checks formatting, then runs Clippy on all targets, denying warnings     |
-| `just lint-package`       | `lint` runs this part on its own, the only part today                    |
-| `just audit`              | Checks licences, advisories, and banned crates with cargo-deny, scans the git history for leaked secrets with betterleaks, then audits the workflows with zizmor |
-| `just audit-package`      | `audit` runs this part on its own: the cargo-deny checks                 |
-| `just audit-leaks`        | `audit` runs this part on its own: betterleaks over the git history      |
-| `just audit-workflows`    | `audit` runs this part on its own: `zizmor` over `.github/workflows`     |
-| `just test`               | Runs the workspace tests                                                 |
-| `just test-package`       | `test` runs this part on its own, the only part today                    |
-| `just check`              | Runs `lint`, `audit`, and `test`                                         |
-| `just refresh`            | Runs `install`, `update`, `format`, then `check`                         |
-| `just update`             | Refreshes `Cargo.lock` within the `Cargo.toml` requirements              |
-| `just update-package`     | `update` runs this part on its own, the only part today                  |
+| Command                | What it does                                                                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `just install`         | Fetches the crate dependencies into the cargo cache                                                                                                              |
+| `just install-package` | `install` runs this part on its own, the only part today                                                                                                         |
+| `just format`          | Applies [Clippy](https://github.com/rust-lang/rust-clippy) autofixes, then reformats the Rust sources in place                                                   |
+| `just format-package`  | `format` runs this part on its own, the only part today                                                                                                          |
+| `just lint`            | Checks formatting, then runs Clippy on all targets, denying warnings                                                                                             |
+| `just lint-package`    | `lint` runs this part on its own, the only part today                                                                                                            |
+| `just audit`           | Checks licences, advisories, and banned crates with cargo-deny, scans the git history for leaked secrets with betterleaks, then audits the workflows with zizmor |
+| `just audit-package`   | `audit` runs this part on its own: the cargo-deny checks                                                                                                         |
+| `just audit-leaks`     | `audit` runs this part on its own: betterleaks over the git history                                                                                              |
+| `just audit-workflows` | `audit` runs this part on its own: `zizmor` over `.github/workflows`                                                                                             |
+| `just test`            | Runs the workspace tests                                                                                                                                         |
+| `just test-package`    | `test` runs this part on its own, the only part today                                                                                                            |
+| `just check`           | Runs `lint`, `audit`, and `test`                                                                                                                                 |
+| `just refresh`         | Runs `install`, `update`, `format`, then `check`                                                                                                                 |
+| `just update`          | Refreshes `Cargo.lock` within the `Cargo.toml` requirements                                                                                                      |
+| `just update-package`  | `update` runs this part on its own, the only part today                                                                                                          |
 
 The default run is hermetic - nothing issues a network request and nothing opens an audio device - so a failure is a real failure rather than a sandbox artifact. Tests that need a daemon bring up their own against a scratch instance, which is why every path in `mfp-core/src/paths.rs` carries an `$MFP_*` override. To run part of it:
 
@@ -138,7 +138,7 @@ This project follows [Conventional Commits](https://www.conventionalcommits.org/
 - **type** - one of the prefixes from the table below
 - **scope** - the module, command, or area being changed (e.g. `tui`, `audio`, `daemon`, `cli`, `herdr`, `readme`); omit when the change is truly cross-cutting
 - **subject** - imperative mood, lowercase, no trailing period, 72 characters or fewer
-- **body** - optional; use it to explain *why*, not *what*; wrap at 72 characters
+- **body** - optional; use it to explain _why_, not _what_; wrap at 72 characters
 
 **Type prefixes**
 

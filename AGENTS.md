@@ -51,7 +51,7 @@ purpose - the interface is a blocking [`ratatui`](https://github.com/ratatui/rat
 
 **Dispatch seam.** `ipc/server.rs` defines the `Player` trait and dispatches against it rather than
 against the engine, so framing, ordering, error codes, and the lifecycle are testable over a real
-socket with no audio device. Every method returns as soon as a command is *accepted*; clients learn
+socket with no audio device. Every method returns as soon as a command is _accepted_; clients learn
 the consequence from the next snapshot.
 
 **Catalog.** `catalog/` resolves `feed` (authoritative, a failure fails the catalog) then `enrich`
@@ -87,7 +87,7 @@ unreachable. They are part of the CLI's contract with whatever scripts it.
 - Never edit `App::snapshot` locally in the interface. A keypress sends a command and waits for the
   daemon to report the consequence - drawing what was asked for is how an interface starts lying
   about what is playing
-- Never seek in place on a live decoder. A backward seek fails *and wedges the decoder permanently*,
+- Never seek in place on a live decoder. A backward seek fails _and wedges the decoder permanently_,
   after which `get_pos` keeps advancing and the position readout silently lies. `audio/seek.rs`
   rebuilds the chain at the target instead, which is why position is `base_offset + decoder position`
   and why a seek is an observable state rather than a synchronous call
@@ -97,7 +97,7 @@ unreachable. They are part of the CLI's contract with whatever scripts it.
   writing one `state.json` and one cache
 - Never publish a partial transfer under its final name. `download/` writes `<identifier>.mp3.part`
   and renames only once the length matches what the feed declares
-- Never add a second single-instance lock. The socket path *is* the lock; with no PID file beside it,
+- Never add a second single-instance lock. The socket path _is_ the lock; with no PID file beside it,
   the lock and the endpoint cannot disagree
 - Never fetch the catalog on a timer or in the background. Every catalog request is reached from
   `cache::load`, called only when a user action needs data the cache cannot satisfy. The once-a-day
@@ -105,7 +105,7 @@ unreachable. They are part of the CLI's contract with whatever scripts it.
 - Never bump the version by hand. Releases are `workflow_dispatch`-only, and [git-cliff](https://github.com/orhun/git-cliff) resolves the
   version, bumps `Cargo.toml`, tags, and publishes
 - Never let the version check make a command slower or make one fail. It runs on a detached thread,
-  every error is dropped, and what is ever displayed is what a *previous* check recorded
+  every error is dropped, and what is ever displayed is what a _previous_ check recorded
 - Never write over a binary a package manager placed. `self update` refuses under [Homebrew](https://brew.sh) and cargo
   and names their upgrade command instead, because a swapped binary is an install that reports itself
   as healthy while no longer matching the hash its manager recorded
