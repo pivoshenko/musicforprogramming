@@ -32,7 +32,7 @@ $V down fav1                   # shut down, remove scratch state, keep evidence
 - Ready means the catalog is loaded, not that the socket exists. The daemon binds the socket first, then loads the catalog, so `up` polls `mfp list --json` until it returns episodes (up to 60s)
 - From an empty cache dir the first start fetches the feed and the site's client bundle from musicforprogramming.net. No network on a cold run means `up` fails with `catalog still empty after 60s`. A stale cache is served when a refresh fails, but a fresh run has none
 - `up` refuses when the run's socket already accepts connections. Run `$V down <run>` or pick another id
-- No client runs until the daemon has bound its socket: a client that finds nothing listening autostarts a second daemon, and the loser of that race exits with `File exists (os error 17)` in `daemon.log`
+- No client runs until the daemon has bound its socket: a client that finds nothing listening autostarts a second daemon. Whichever daemon finds the socket already live exits `0` without logging anything. When that is the one `up` started, `up` either fails with `mfp-daemon exited with 0` or prints `READY` against the other daemon, leaving `daemon.pid` naming a dead process that `doctor` reports as `daemon alive` FAIL
 
 ## Doctor
 
@@ -53,23 +53,24 @@ $V down fav1                   # shut down, remove scratch state, keep evidence
 
 `$V tui <run> <name> STEP...` opens `mfp` in a 120x36 PTY (`--size COLSxROWS` to change), renders it with `pyte`, runs the steps in order, then detaches with ctrl+c. It refuses to start when the run's daemon is down, because the interface would autostart an unowned one.
 
-| Step | Effect |
-| --- | --- |
-| `wait=TEXT` | Wait until TEXT is on screen (default 10s, `--timeout` to change) |
-| `gone=TEXT` | Wait until TEXT is off screen |
-| `rx=REGEX` | Wait until a line matches REGEX (multiline mode) |
-| `keys=STR` | Send keys. Python escapes: `\r` enter, `\x1b` esc, `\x03` ctrl+c, `\x04` ctrl+d |
-| `snap=LABEL` | Save the screen to `evidence/<name>-<label>.txt` |
-| `sleep=SECONDS` | Keep rendering for a fixed time. Prefer a wait |
+| Step            | Effect                                                                          |
+| --------------- | ------------------------------------------------------------------------------- |
+| `wait=TEXT`     | Wait until TEXT is on screen (default 10s, `--timeout` to change)               |
+| `gone=TEXT`     | Wait until TEXT is off screen                                                   |
+| `rx=REGEX`      | Wait until a line matches REGEX (multiline mode)                                |
+| `keys=STR`      | Send keys. Python escapes: `\r` enter, `\x1b` esc, `\x03` ctrl+c, `\x04` ctrl+d |
+| `snap=LABEL`    | Save the screen to `evidence/<name>-<label>.txt`                                |
+| `sleep=SECONDS` | Keep rendering for a fixed time. Prefer a wait                                  |
 
 A failed wait saves `evidence/<name>-FAILED.txt`, detaches and exits 1. The step transcript goes to `evidence/<name>.log`.
 
 Stable handles on screen (ASCII, safe to wait on):
 
 - `// Episodes` - the episode list title; it becomes `// Episodes /<query>` while a search filter is active
-- `// Player`, `// Tracks`, `// Keys` (the `?` overlay)
+- `// Episodes <i>/<n>` - the selection counter in the title with no filter, such as `// Episodes 1/80`
+- `// Player`, `// Keys` (the `?` overlay), and `// Tracks` - the right-hand pane, titled `// Notes` instead for an episode with no track listing
 - `Nothing loaded, please select an episode` - the player pane with nothing loaded
-- `Playing`, `Paused`, `Loading`, `Seeking`, `Stopped`, `Error` - the player's state label
+- `Playing`, `Paused`, `Loading`, `Seeking`, `Error` - the player's state label. `Stopped` is never drawn: a stopped player has unloaded, so the pane shows `Nothing loaded, please select an episode`
 - `N match` - the search prompt's match count, such as `8 match`
 - The selected row starts with `>`; a favourite shows `*` before the duration and a downloaded episode shows `v`
 

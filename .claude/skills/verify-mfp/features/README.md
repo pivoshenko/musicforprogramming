@@ -39,6 +39,6 @@ Each feature file opens with an H1 title and one paragraph describing the user-v
 
 - [Browse and search the catalog](./catalog_search.md) covers the episode list, search filtering in the interface, and `mfp list`
 - [Favourites](./favourites.md) covers toggling a favourite in the interface and its persistence in the daemon
-- [Playback transport](./playback.md) covers play, pause, stop, next, previous, random and seek from keys and subcommands. Audible. Written from source and the silent bad-input steps only; the audible journey has not been driven yet
-- [Downloads](./downloads.md) covers download, cancel and delete from keys and subcommands. Network heavy. Written from source; not driven yet
-- [Daemon lifecycle](./daemon_lifecycle.md) covers autostart, detach versus quit, `shutdown`, and the CLI exit codes
+- [Playback transport](./playback.md) covers play, pause, stop, next, previous, random and seek from keys and subcommands. Audible
+- [Downloads](./downloads.md) covers download, cancel, delete and local play from keys and subcommands. Network heavy
+- [Daemon lifecycle](./daemon_lifecycle.md) covers autostart, a racing second daemon, detach versus quit, `shutdown`, and the CLI exit codes
