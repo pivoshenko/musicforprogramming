@@ -22,17 +22,21 @@ jobs:
       tag: v${{ steps.version.outputs.version }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7 # zizmor: ignore[artipacked]
+        uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install git-cliff
-        uses: orhun/git-cliff-action@v4
-        with:
-          args: --version
-
-      - name: Add git-cliff to PATH
-        run: echo "$RUNNER_TEMP/git-cliff/bin" >> "$GITHUB_PATH"
+        env:
+          GIT_CLIFF_VERSION: 2.14.2
+          GIT_CLIFF_SHA256: 69e208f6e4baef3a0f9b759d5f44223aa9336b86c691072a3d0c98d35a816e69
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLo git-cliff.tar.gz "https://github.com/orhun/git-cliff/releases/download/v${GIT_CLIFF_VERSION}/git-cliff-${GIT_CLIFF_VERSION}-aarch64-unknown-linux-gnu.tar.gz"
+          echo "${GIT_CLIFF_SHA256}  git-cliff.tar.gz" | sha256sum --check
+          tar -xzf git-cliff.tar.gz "git-cliff-${GIT_CLIFF_VERSION}/git-cliff"
+          echo "$PWD/git-cliff-${GIT_CLIFF_VERSION}" >> "$GITHUB_PATH"
 
       - name: Resolve version
         id: version
@@ -65,9 +69,9 @@ jobs:
           cargo update --workspace
 
       - name: Generate changelog
-        uses: orhun/git-cliff-action@v4
-        with:
-          args: --tag v${{ steps.version.outputs.version }} --output CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: git-cliff --tag "v${VERSION}" --output CHANGELOG.md
 
       - name: Commit and tag
         env:
@@ -80,7 +84,6 @@ jobs:
             git commit -m "release: v${VERSION}"
           fi
           git tag "v${VERSION}"
-          git push origin main --tags
 
       - name: Generate release notes
         run: git-cliff --latest --strip header --output notes.md
@@ -90,6 +93,15 @@ jobs:
         with:
           name: notes
           path: notes.md
+
+      - name: Push the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH}"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" push origin main "refs/tags/v${VERSION}"
 
   build:
     needs: tag
@@ -121,7 +133,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
           targets: ${{ matrix.target }}
@@ -198,6 +210,7 @@ jobs:
   publish-crates:
     needs: [tag, release]
     runs-on: ubuntu-26.04-arm
+    environment: release
     permissions:
       contents: read
       id-token: write
@@ -208,11 +221,6 @@ jobs:
           ref: ${{ needs.tag.outputs.tag }}
           persist-credentials: false
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable
-
       - name: Install audio dependencies
         run: |
           sudo apt-get update
@@ -220,7 +228,7 @@ jobs:
 
       - name: Authenticate with Crates.io
         id: auth
-        uses: rust-lang/crates-io-auth-action@v1.0.6
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Publish to Crates.io
         run: |
@@ -233,6 +241,7 @@ jobs:
   update-homebrew:
     needs: [tag, release]
     runs-on: ubuntu-26.04-arm
+    environment: release
     permissions:
       contents: read
     steps:
@@ -250,7 +259,6 @@ jobs:
 
       - name: Update Homebrew formula
         env:
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
           VERSION="${TAG#v}"
@@ -299,7 +307,7 @@ jobs:
           end
           FORMULA
 
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/pivoshenko/homebrew-tap.git" tap
+          git clone https://github.com/pivoshenko/homebrew-tap.git tap
           mkdir -p tap/Formula
           cp formula.rb tap/Formula/musicforprogramming.rb
           cd tap
@@ -307,4 +315,12 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Formula/musicforprogramming.rb
           git commit -m "musicforprogramming ${VERSION}"
-          git push
+
+      - name: Push Homebrew formula
+        working-directory: tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$TAP_TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH}"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" push

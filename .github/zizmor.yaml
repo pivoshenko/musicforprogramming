@@ -2,6 +2,5 @@ rules:
   unpinned-uses:
     config:
       policies:
-        "*": ref-pin
-  unpinned-tools:
-    disable: true
+        "actions/*": ref-pin
+        "*": hash-pin
