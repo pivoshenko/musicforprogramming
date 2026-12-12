@@ -27,7 +27,6 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # The action resolves github.token into its own steps, so in a contents: write job it held the push token
       - name: Install git-cliff
         env:
           GIT_CLIFF_VERSION: 2.14.2
@@ -95,8 +94,6 @@ jobs:
           name: notes
           path: notes.md
 
-      # The write token lives only in this git-only step and goes in as a one-off header, so nothing
-      # on disk or in an earlier step, git-cliff included, can read it
       - name: Push the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -224,8 +221,6 @@ jobs:
           ref: ${{ needs.tag.outputs.tag }}
           persist-credentials: false
 
-      # No toolchain action next to id-token: the runner's rustup installs the toolchain pinned in
-      # rust-toolchain.toml on the first cargo call
       - name: Install audio dependencies
         run: |
           sudo apt-get update
@@ -321,8 +316,6 @@ jobs:
           git add Formula/musicforprogramming.rb
           git commit -m "musicforprogramming ${VERSION}"
 
-      # The tap token lives only in this git-only step and goes in as a one-off header, never into
-      # the clone's remote URL on disk
       - name: Push Homebrew formula
         working-directory: tap
         env:
