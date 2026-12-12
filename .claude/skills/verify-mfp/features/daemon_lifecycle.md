@@ -38,5 +38,5 @@ Preconditions:
 - `mfp-verify tui` refuses to open with no daemon listening, so autostart is proven from the CLI
 - Any `cli` step that connects autostarts a daemon when none is listening, so the unreachable check has to come before the next connecting command
 - A healthy start writes nothing to `daemon.log` (no `RUST_LOG` is set), so an empty log is not a failure
-- A daemon that finds the socket already live gives way: it exits `0` and logs nothing. Never start a client before `up` prints `READY`, because the client autostarts its own daemon and the one `up` started can be the one that gives way, which fails `up` with `mfp-daemon exited with 0`
+- A daemon that finds the socket already live gives way: it exits `0` and logs nothing. Never start a client before `up` prints `READY`, because the client autostarts its own daemon and the one `up` started can be the one that gives way: `up` then fails with `mfp-daemon exited with 0`, or reports `READY` with a dead PID that `doctor` catches
 - `idle_timeout_secs` is unset by default, so a daemon never exits on its own; a leftover run keeps its daemon until `down`

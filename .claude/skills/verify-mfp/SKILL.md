@@ -32,7 +32,7 @@ $V down fav1                   # shut down, remove scratch state, keep evidence
 - Ready means the catalog is loaded, not that the socket exists. The daemon binds the socket first, then loads the catalog, so `up` polls `mfp list --json` until it returns episodes (up to 60s)
 - From an empty cache dir the first start fetches the feed and the site's client bundle from musicforprogramming.net. No network on a cold run means `up` fails with `catalog still empty after 60s`. A stale cache is served when a refresh fails, but a fresh run has none
 - `up` refuses when the run's socket already accepts connections. Run `$V down <run>` or pick another id
-- No client runs until the daemon has bound its socket: a client that finds nothing listening autostarts a second daemon. Whichever daemon finds the socket already live exits `0` without logging anything, and when that is the one `up` started, `up` fails with `mfp-daemon exited with 0`
+- No client runs until the daemon has bound its socket: a client that finds nothing listening autostarts a second daemon. Whichever daemon finds the socket already live exits `0` without logging anything. When that is the one `up` started, `up` either fails with `mfp-daemon exited with 0` or prints `READY` against the other daemon, leaving `daemon.pid` naming a dead process that `doctor` reports as `daemon alive` FAIL
 
 ## Doctor
 
