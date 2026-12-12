@@ -8,6 +8,7 @@ The player keeps playing when the interface closes: ctrl+c only detaches, `q` an
 - `life-quit` quits with `q`, which shuts the daemon down
 - `life-shutdown` stops the daemon with `mfp shutdown`
 - `life-autostart` starts `mfp-daemon` from the first client when nothing is listening
+- `life-race` makes a second daemon started against a live socket give way and exit quietly
 - `life-exit-codes` maps outcomes to `0` ok, `1` rejected, `2` usage, `3` unreachable
 
 ## How to Get to It (User POV)
@@ -24,11 +25,12 @@ Preconditions:
 
 - **Detach.** Run `$V tui $R detach 'wait=// Episodes' snap=open`. The helper ends with ctrl+c and logs `exit: 0`; `$V doctor $R` still passes with the same PID
 - **Quit.** Run `$V tui $R quit 'wait=// Episodes' keys=q`. The log shows `exit: 0`; `$V doctor $R` now fails `daemon alive`, `socket accepts`, `status --json exits 0` and `catalog non-empty`, and `/tmp/mfp-verify-$R/` is empty
-- **Unreachable.** With the daemon still stopped, run `(eval "$($V env $R)"; MFP_DAEMON=/nonexistent target/debug/mfp status; echo rc=$?)`. It prints `The daemon is unreachable: Cannot start /nonexistent ...` and `rc=3`
+- **Unreachable.** With the daemon still stopped, run `(eval "$($V env $R)"; MFP_DAEMON=/nonexistent target/debug/mfp status; echo rc=$?)`. It prints `The daemon is unreachable: Cannot start /nonexistent: No such file or directory (os error 2); see <daemon.log>` and `rc=3`. The same with `status --json` prints `{"error":"Cannot start /nonexistent: ...","unreachable":true}` on stdout, also `rc=3`
 - **Autostart.** Run `$V cli $R auto -- status --json`. Exit `0`: the client started a new `mfp-daemon` from `MFP_DAEMON`, and `lsof -t /tmp/mfp-verify-$R/daemon.sock` names a PID different from `instance/daemon.pid`
+- **Race.** With the autostarted daemon listening, run `(eval "$($V env $R)"; target/debug/mfp-daemon; echo rc=$?)`. It prints `rc=0` at once and nothing else, `daemon.log` gains no lines, and `lsof -t /tmp/mfp-verify-$R/daemon.sock` names the same PID as before
 - **Usage and rejection.** Run `$V cli $R usage -- seek banana` (exit `2`, decided before any connection) and `$V cli $R reject -- play no-such-episode` (exit `1`, `No episode with identifier no-such-episode`)
 - **Shutdown.** Run `$V cli $R stop -- shutdown`. Exit `0`, stdout `Shutting down.`, and `/tmp/mfp-verify-$R/` is empty within a second
-- **Proof.** The `detach.log` and `quit.log` transcripts, the doctor output before and after the quit, and the `auto`, `usage`, `reject` and `stop` records
+- **Proof.** The `detach.log` and `quit.log` transcripts, the doctor output before and after the quit, the unreachable and race output, and the `auto`, `usage`, `reject` and `stop` records
 
 ## Gotchas
 
@@ -36,5 +38,5 @@ Preconditions:
 - `mfp-verify tui` refuses to open with no daemon listening, so autostart is proven from the CLI
 - Any `cli` step that connects autostarts a daemon when none is listening, so the unreachable check has to come before the next connecting command
 - A healthy start writes nothing to `daemon.log` (no `RUST_LOG` is set), so an empty log is not a failure
-- A client that races a starting daemon spawns a second one and the loser exits with `File exists (os error 17)`. Never start a client before `up` prints `READY`
+- A daemon that finds the socket already live gives way: it exits `0` and logs nothing. Never start a client before `up` prints `READY`, because the client autostarts its own daemon and the one `up` started can be the one that gives way, which fails `up` with `mfp-daemon exited with 0`
 - `idle_timeout_secs` is unset by default, so a daemon never exits on its own; a leftover run keeps its daemon until `down`

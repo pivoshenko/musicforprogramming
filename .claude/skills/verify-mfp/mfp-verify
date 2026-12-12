@@ -148,7 +148,7 @@ def cmd_up(args: argparse.Namespace) -> None:
     os.chmod(p["sockdir"], 0o700)
 
     # Started here rather than by client autostart so the PID is ours to kill, and no
-    # client runs until the socket exists: two starters racing for one socket kill one
+    # client runs until the socket exists: a racing autostart could make this daemon give way
     log = open(p["state"] / "daemon.log", "ab")
     daemon = subprocess.Popen(
         [str(BIN / "mfp-daemon")],
