@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use super::{CURRENT, fetch_latest_release, is_newer};
+use super::{CURRENT, fetch_latest_version, is_newer};
 
 const TTL: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -22,7 +22,11 @@ pub struct Check {
 }
 
 fn disabled() -> bool {
-    std::env::var("MFP_NO_UPDATE_CHECK").is_ok_and(|value| !value.is_empty() && value != "0")
+    opted_out(std::env::var("MFP_NO_UPDATE_CHECK").ok().as_deref())
+}
+
+fn opted_out(value: Option<&str>) -> bool {
+    value.is_some_and(|value| !value.is_empty() && value != "0")
 }
 
 fn cache_path() -> Option<PathBuf> {
@@ -63,12 +67,12 @@ pub fn spawn() -> Option<Check> {
 
     let (tx, done) = mpsc::channel();
     std::thread::spawn(move || {
-        if let Ok(release) = fetch_latest_release() {
+        if let Ok(latest_version) = fetch_latest_version() {
             let _ = write(
                 &path,
                 &Entry {
                     checked_at: now(),
-                    latest_version: release.version().to_string(),
+                    latest_version,
                 },
             );
         }
@@ -174,6 +178,16 @@ mod tests {
             latest_version: "1.0.0".into(),
         };
         assert!(fresh(&entry, 1_000_000));
+    }
+
+    #[test]
+    fn any_value_but_empty_or_zero_opts_out_of_the_check() {
+        for value in ["1", "true", "yes"] {
+            assert!(opted_out(Some(value)), "{value}");
+        }
+        for value in [None, Some(""), Some("0")] {
+            assert!(!opted_out(value), "{value:?}");
+        }
     }
 
     #[test]

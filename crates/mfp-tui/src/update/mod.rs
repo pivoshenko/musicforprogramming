@@ -13,7 +13,7 @@ const BINARIES: [&str; 2] = ["mfp", "mfp-daemon"];
 
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
-const USER_AGENT: &str = concat!("mfp/", env!("CARGO_PKG_VERSION"));
+const LATEST_URL: &str = "https://dl.mfp.pivoshenko.dev/latest.json";
 
 const API_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -41,6 +41,11 @@ impl Release {
     }
 }
 
+#[derive(Debug, Deserialize)]
+struct Latest {
+    tag_name: String,
+}
+
 #[derive(Debug, serde::Serialize)]
 struct Outcome {
     current_version: String,
@@ -48,9 +53,35 @@ struct Outcome {
     status: &'static str,
 }
 
+fn user_agent_for(version: &str, os: &str, arch: &str, channel: Option<&str>, ci: bool) -> String {
+    let mut details = vec![os, arch];
+    details.extend(channel);
+    if ci {
+        details.push("ci");
+    }
+    format!("mfp/{version} ({})", details.join("; "))
+}
+
+fn is_ci(value: Option<&str>) -> bool {
+    value.is_some_and(|value| !value.is_empty() && value != "0" && value != "false")
+}
+
+fn user_agent() -> String {
+    let channel = std::env::current_exe()
+        .ok()
+        .map(|exe| classify(&exe.to_string_lossy()).channel());
+    user_agent_for(
+        CURRENT,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        channel,
+        is_ci(std::env::var("CI").ok().as_deref()),
+    )
+}
+
 fn client(timeout: Duration) -> Result<reqwest::blocking::Client> {
     reqwest::blocking::Client::builder()
-        .user_agent(USER_AGENT)
+        .user_agent(user_agent())
         .timeout(timeout)
         .build()
         .context("Cannot build an HTTP client")
@@ -74,6 +105,25 @@ pub fn fetch_latest_release() -> Result<Release> {
         .text()
         .context("Cannot read the release response")?;
     serde_json::from_str(&body).context("Cannot parse the release response")
+}
+
+pub fn fetch_latest_version() -> Result<String> {
+    let body = client(API_TIMEOUT)?
+        .get(LATEST_URL)
+        .header("Accept", "application/json")
+        .send()
+        .context("Cannot reach dl.mfp.pivoshenko.dev")?
+        .error_for_status()
+        .context("dl.mfp.pivoshenko.dev refused the request for the latest version")?
+        .text()
+        .context("Cannot read the latest version response")?;
+    parse_latest(&body)
+}
+
+fn parse_latest(body: &str) -> Result<String> {
+    let latest: Latest =
+        serde_json::from_str(body).context("Cannot parse the latest version response")?;
+    Ok(latest.tag_name.trim_start_matches('v').to_string())
 }
 
 pub fn is_newer(current: &str, latest: &str) -> bool {
@@ -118,8 +168,16 @@ impl InstallMethod {
     pub fn upgrade_command(&self) -> &'static str {
         match self {
             Self::Homebrew => "brew upgrade pivoshenko/tap/musicforprogramming",
-            Self::Cargo => "curl -fsSL https://pivoshenko.dev/mfp.sh | sh",
+            Self::Cargo => "curl -fsSL https://pivoshenko.dev/mfp/install | sh",
             Self::Installer => "mfp self update",
+        }
+    }
+
+    fn channel(&self) -> &'static str {
+        match self {
+            Self::Homebrew => "brew",
+            Self::Cargo => "cargo",
+            Self::Installer => "installer",
         }
     }
 
@@ -368,7 +426,71 @@ mod tests {
     fn a_cargo_built_copy_is_pointed_at_a_supported_installation() {
         let command = InstallMethod::Cargo.upgrade_command();
         assert!(!command.starts_with("cargo "), "{command}");
-        assert!(command.contains("mfp.sh"), "{command}");
+        assert!(
+            command.contains("https://pivoshenko.dev/mfp/install"),
+            "{command}"
+        );
+    }
+
+    #[test]
+    fn the_user_agent_follows_the_shared_contract() {
+        assert_eq!(
+            user_agent_for("1.5.0", "linux", "x86_64", Some("installer"), true),
+            "mfp/1.5.0 (linux; x86_64; installer; ci)"
+        );
+        assert_eq!(
+            user_agent_for("1.5.0", "macos", "aarch64", Some("brew"), false),
+            "mfp/1.5.0 (macos; aarch64; brew)"
+        );
+    }
+
+    #[test]
+    fn an_unknown_channel_is_left_out_of_the_user_agent() {
+        assert_eq!(
+            user_agent_for("1.5.0", "macos", "aarch64", None, false),
+            "mfp/1.5.0 (macos; aarch64)"
+        );
+        assert_eq!(
+            user_agent_for("1.5.0", "linux", "aarch64", None, true),
+            "mfp/1.5.0 (linux; aarch64; ci)"
+        );
+    }
+
+    #[test]
+    fn the_real_user_agent_names_this_build_and_platform() {
+        let agent = user_agent();
+        assert!(
+            agent.starts_with(&format!(
+                "mfp/{CURRENT} ({}; {}",
+                std::env::consts::OS,
+                std::env::consts::ARCH
+            )),
+            "{agent}"
+        );
+    }
+
+    #[test]
+    fn ci_is_any_value_but_empty_zero_or_false() {
+        for value in ["true", "1", "yes", "github"] {
+            assert!(is_ci(Some(value)), "{value}");
+        }
+        for value in [None, Some(""), Some("0"), Some("false")] {
+            assert!(!is_ci(value), "{value:?}");
+        }
+    }
+
+    #[test]
+    fn each_install_method_reports_its_contract_channel() {
+        assert_eq!(InstallMethod::Homebrew.channel(), "brew");
+        assert_eq!(InstallMethod::Cargo.channel(), "cargo");
+        assert_eq!(InstallMethod::Installer.channel(), "installer");
+    }
+
+    #[test]
+    fn the_published_latest_document_parses_into_a_bare_version() {
+        assert_eq!(parse_latest(r#"{"tag_name":"v1.5.0"}"#).unwrap(), "1.5.0");
+        assert!(parse_latest(r#"{"version":"1.5.0"}"#).is_err());
+        assert!(parse_latest("not json").is_err());
     }
 
     #[test]
