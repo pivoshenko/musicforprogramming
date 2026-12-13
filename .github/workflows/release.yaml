@@ -210,7 +210,7 @@ jobs:
   publish-crates:
     needs: [tag, release]
     runs-on: ubuntu-26.04-arm
-    environment: release
+    environment: prod
     permissions:
       contents: read
       id-token: write
@@ -241,7 +241,7 @@ jobs:
   update-homebrew:
     needs: [tag, release]
     runs-on: ubuntu-26.04-arm
-    environment: release
+    environment: prod
     permissions:
       contents: read
     steps:
