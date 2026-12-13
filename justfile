@@ -31,7 +31,7 @@ format-package:
     cargo fmt --all
 
 install-package:
-    cargo fetch
+    cargo fetch --locked
 
 lint-package:
     cargo fmt --all --check
