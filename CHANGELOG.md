@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.5.0] - 2026-12-13
+
+### Build
+
+- Fail install when Cargo.lock is stale
+- [deps] Bump dependencies
+- Refresh dependencies
+
+### CI/CD
+
+- [release] Upload the installer and latest.json to the mfp bucket
+- [release] Build binaries from the locked dependencies
+- [release] Run publish jobs in the prod environment
+- [release] Install git-cliff from a checksummed archive
+- Pin installed tools and enable unpinned-tools
+- [release] Scope push tokens to a git-only step
+- Pin third-party actions to commit SHAs
+- Standardize workflow input descriptions
+- Bump setup-uv to v10.4.2 and runners to the latest images
+- [zizmor] Rename the config to zizmor.yaml
+
+### Documentation
+
+- [readme] Install from pivoshenko.dev/mfp/install
+- [readme] Drop the crates.io badge
+- [deployment] Describe the hardened release flow
+- [readme] Drop the license badge
+- Standardize contributing, docs, tool links and badges
+- [readme] Standardize the badge row
+- [changelog] Put scopes in square brackets
+
+### Features
+
+- [update] Check for updates at dl.mfp.pivoshenko.dev with a platform user agent
+
+### Miscellaneous
+
+- Drop comments from workflows and justfiles
+- Format markdown with prettier
+- [verify] Correct the feature maps against observed behavior
+- Remove the funding config
+- [changelog] Put scopes in square brackets
+
 ## [1.4.4] - 2026-12-08
 
 ### Bug fixes
@@ -43,6 +86,7 @@ All notable changes to this project will be documented in this file.
 
 ### Release
 
+- V1.4.4
 - V1.4.4
 
 ## [1.4.3] - 2026-11-28
