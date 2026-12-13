@@ -12,7 +12,7 @@ is chmodded through `PermissionsExt`, so there is no Windows target and CI has n
 ## Docs
 
 - `CONTRIBUTING.md` - requirements and setup, the [`just`](https://github.com/casey/just) command table, running a subset of the tests, branch and commit conventions, and the pull request gate
-- `docs/deployment/ci_cd.md` - the CI and release workflows and the [betterleaks](https://github.com/betterleaks/betterleaks) and [zizmor](https://github.com/zizmorcore/zizmor) audit exceptions
+- `docs/deployment/ci_cd.md` - the CI and release workflows, the R2 upload and its secrets, and the [betterleaks](https://github.com/betterleaks/betterleaks) and [zizmor](https://github.com/zizmorcore/zizmor) audit exceptions
 
 ## Commands
 
@@ -67,10 +67,13 @@ straight to the device mixer beside the player, not through it, so it still soun
 reaches the analyser's tap.
 
 **Updates.** `mfp-tui/src/update/` is the only part of the client that reaches the network, and it
-reaches GitHub rather than the site. `mod.rs` resolves the latest release and decides whether this
+never reaches the site. `mod.rs` resolves the latest release from GitHub and decides whether this
 copy is ours to replace, `install.rs` verifies an archive and swaps `mfp` and `mfp-daemon` as a pair,
-and `notice.rs` is the once-a-day background check whose answer lands in `~/.cache/mfp` for a later
-run to mention. Nothing here is on any playback path, and [`reqwest`](https://github.com/seanmonstar/reqwest)'s blocking client is used on
+and `notice.rs` is the once-a-day background check: it fetches `latest.json` from the `mfp` R2 bucket
+at `dl.mfp.pivoshenko.dev` and its answer lands in `~/.cache/mfp` for a later run to mention. Every
+request sends the User-Agent `mod.rs` builds, `mfp/<version> (<os>; <arch>[; <channel>][; ci])`, which
+is how active machines and updates are counted from Cloudflare's analytics, so its shape is a contract
+with that collector. Nothing here is on any playback path, and [`reqwest`](https://github.com/seanmonstar/reqwest)'s blocking client is used on
 purpose: the client is synchronous and two HTTP requests do not justify a runtime.
 
 **Exit codes.** `0` ok, `1` the daemon rejected the command, `2` usage error, `3` the daemon was

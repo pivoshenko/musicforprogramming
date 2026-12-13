@@ -29,7 +29,7 @@ All credit for the music and the curation goes to the people behind the site. Th
 ### Standalone Installer
 
 ```sh
-curl -fsSL https://pivoshenko.dev/mfp.sh | sh
+curl -fsSL https://pivoshenko.dev/mfp/install | sh
 ```
 
 ### Homebrew
@@ -80,9 +80,14 @@ installed this copy, naming the command that belongs to that install instead. It
 daemon alone, because the daemon outlives every client on purpose, so `mfp shutdown` is what restarts
 it on the new version.
 
-Once a day, in the background, `mfp` asks GitHub what the latest release is and records the answer
-under `~/.cache/mfp`. A later run mentions it: on stderr after a subcommand, and in the header of the
-interface. `MFP_NO_UPDATE_CHECK=1` turns the check and the notice off.
+Once a day, in the background, `mfp` fetches `https://dl.mfp.pivoshenko.dev/latest.json` to learn
+the latest release and records the answer under `~/.cache/mfp`. A later run mentions it: on stderr
+after a subcommand, and in the header of the interface. The request carries no identifier and no
+cookie, only a User-Agent such as `mfp/1.5.0 (macos; aarch64; brew)`: the version, the OS, the CPU
+architecture, how this copy was installed (`brew`, `cargo` or `installer`), and `ci` when `CI` is set.
+Cloudflare's request analytics on that host, which include the client IP, are how active machines and
+updates are counted; nothing else is collected. `self update` sends the same User-Agent to GitHub.
+`MFP_NO_UPDATE_CHECK=1` turns the check and the notice off.
 
 ### Keys
 
