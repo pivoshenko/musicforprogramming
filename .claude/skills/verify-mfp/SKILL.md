@@ -29,6 +29,7 @@ $V down fav1                   # shut down, remove scratch state, keep evidence
 
 `$V up <run>` runs `cargo build --workspace` (skip with `--no-build`), creates the instance dirs, starts `mfp-daemon` itself and records its PID in `instance/daemon.pid`. It prints `READY run=<run> pid=<pid> episodes=<n>` once usable.
 
+- On Linux the build needs `pkg-config` and `libasound2-dev` (rodio links ALSA). Without them `cargo build` fails in `alsa-sys` and `up` cannot start; install them or point `up --no-build` at an existing `target/debug` build
 - Ready means the catalog is loaded, not that the socket exists. The daemon binds the socket first, then loads the catalog, so `up` polls `mfp list --json` until it returns episodes (up to 60s)
 - From an empty cache dir the first start fetches the feed and the site's client bundle from musicforprogramming.net. No network on a cold run means `up` fails with `catalog still empty after 60s`. A stale cache is served when a refresh fails, but a fresh run has none
 - `up` refuses when the run's socket already accepts connections. Run `$V down <run>` or pick another id
