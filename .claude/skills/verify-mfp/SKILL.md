@@ -37,7 +37,7 @@ $V down fav1                   # shut down, remove scratch state, keep evidence
 
 ## Doctor
 
-`$V doctor <run>` is read-only and exits non-zero on any `FAIL` line. It checks the PID file, that the PID is alive and is `target/debug/mfp-daemon`, that `lsof` shows that PID holding the socket, that `status --json` exits 0, that the catalog is non-empty, that `mfp --version` matches `Cargo.toml`, and that both binaries are newer than every `crates/**/*.rs`. Run it first whenever anything looks off; a stale-binary failure means rerun `up` (which builds).
+`$V doctor <run>` is read-only and exits non-zero on any `FAIL` line. It checks the PID file, that the PID is alive and is `target/debug/mfp-daemon`, that `lsof` shows that PID holding the socket (skipped with no output when `lsof` is not installed, as on minimal Linux images; `down` then also cannot find an autostarted holder, so prefer `fuser <socket>` or `ss -xlp` for the holder PID there), that `status --json` exits 0, that the catalog is non-empty, that `mfp --version` matches `Cargo.toml`, and that both binaries are newer than every `crates/**/*.rs`. Run it first whenever anything looks off; a stale-binary failure means rerun `up` (which builds).
 
 ## Drive
 
