@@ -86,8 +86,8 @@ jobs:
 
       - name: Install betterleaks
         env:
-          BETTERLEAKS_VERSION: 1.10.1
-          BETTERLEAKS_SHA256: 62a63199f9f61a6b5e5a6f58f048493db20fbc8c770014f4d903a4d97886e1bf
+          BETTERLEAKS_VERSION: 2.0.3
+          BETTERLEAKS_SHA256: 8790663ed57553f56aa8b750773c745fc900a5bf88055a224317fea37f096927
         working-directory: ${{ runner.temp }}
         run: |
           curl -fsSLo betterleaks.tar.gz "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/betterleaks_${BETTERLEAKS_VERSION}_linux_arm64.tar.gz"
@@ -109,6 +109,6 @@ jobs:
           persist-credentials: false
 
       - name: Run zizmor
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
         with:
           advanced-security: false
